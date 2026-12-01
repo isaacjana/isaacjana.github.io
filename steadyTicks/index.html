@@ -1,0 +1,956 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Steady Ticks</title>
+<meta name="description" content="A quiet habit tracker and task tracker. Tick the boxes, watch your dashboards fill in.">
+<meta name="theme-color" content="#0b1020">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Steady Ticks">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b1020; --panel:#121a33; --panel2:#18224a; --line:#26315c; --text:#e8ecff; --muted:#8a93b8;
+  --accent:#e11d48; --accent2:#fb7185; --ok:#22c55e;
+  --w0:#7c5cff; --w1:#4f8cff; --w2:#2dd4bf; --w3:#22c55e; --w4:#f59e0b; --w5:#f472b6; --w6:#ef4444;
+  --radius:16px;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:Montserrat,system-ui,sans-serif;font-weight:500;font-size:14px;line-height:1.4;min-height:100vh}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+.wrap{max-width:1280px;margin:0 auto;padding:0 16px}
+
+/* header */
+header{position:sticky;top:0;z-index:20;padding-top:env(safe-area-inset-top);background:rgba(11,16,32,.85);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:12px;height:64px}
+.logo{font-weight:900;font-size:20px;letter-spacing:-.04em;line-height:.9;display:flex;align-items:center;gap:8px}
+.logo b{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--accent);font-size:16px}
+.logo em{color:var(--accent2);font-style:normal}
+.tabs{display:flex;gap:4px;background:var(--panel);padding:4px;border-radius:999px;margin-left:auto}
+.tabs button{border:0;background:none;padding:8px 14px;border-radius:999px;font-weight:700;font-size:13px;color:var(--muted)}
+.tabs button.on{background:var(--accent);color:#fff}
+.icon-btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;width:36px;height:36px;display:grid;place-items:center}
+.icon-btn:hover{border-color:var(--muted)}
+.icon-btn.sync{position:relative;font-size:16px}
+.sdot{position:absolute;right:5px;bottom:5px;width:8px;height:8px;border-radius:50%;background:transparent;box-shadow:0 0 0 2px var(--panel)}
+.sdot[data-s=signedout],.sdot[data-s=offline]{background:var(--muted)}
+.sdot[data-s=syncing]{background:var(--w4);animation:pulse 1s infinite}
+.sdot[data-s=synced]{background:var(--ok)}
+.sdot[data-s=error]{background:var(--accent)}
+@keyframes pulse{50%{opacity:.3}}
+.field{display:block;width:100%;background:#0e1530;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px}
+.field:focus{outline:none;border-color:var(--accent2)}
+.code{letter-spacing:.4em;font-weight:800;font-size:18px;text-align:center}
+.note{font-size:12px;color:var(--muted);margin:8px 0 0}
+.err{color:var(--accent2);font-weight:700;font-size:13px;margin:4px 0 10px}
+
+/* layout */
+main{padding:24px 0 64px}
+.view{display:none}.view.on{display:block}
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.head h1{margin:0;font-size:28px;font-weight:900;letter-spacing:-.03em}
+.head h1 small{display:block;font-size:11px;letter-spacing:.14em;color:var(--accent2);text-transform:uppercase;font-weight:800;margin-bottom:2px}
+.nav{display:flex;align-items:center;gap:6px}
+.nav .lbl{min-width:150px;text-align:center;font-weight:800}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 12px;font-weight:700;font-size:13px}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+select.btn{appearance:none;padding-right:12px}
+
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.stat{display:flex;align-items:center;gap:14px}
+.stat .k{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:800}
+.stat .v{font-size:26px;font-weight:900;letter-spacing:-.03em}
+.stat .v span{font-size:14px;color:var(--accent2)}
+.ringbox{position:relative;display:inline-grid;place-items:center;flex:none}
+.ringbox .pct{position:absolute;font-weight:900;letter-spacing:-.03em}
+.ringbox .pct i{font-style:normal;font-size:.6em;color:var(--accent2)}
+.ring circle{transition:stroke-dashoffset .6s cubic-bezier(.2,.8,.2,1)}
+
+.grid2{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-top:12px}
+.section-t{font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);font-weight:800;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+
+/* habit grid */
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table.hg{border-collapse:separate;border-spacing:3px;min-width:100%}
+.hg th,.hg td{padding:0;text-align:center}
+.hg thead th{font-size:10px;color:var(--muted);font-weight:700;height:30px;min-width:24px}
+.hg thead th .dn{display:block;font-size:12px;color:var(--text);font-weight:800}
+.hg thead th.today .dn{color:#fff;background:var(--accent);border-radius:6px;padding:0 3px}
+.hg thead tr.wk th{height:auto;padding:4px 0;border-radius:6px;color:#0b1020;font-weight:900;font-size:10px;letter-spacing:.1em}
+.hg .name{text-align:left;padding-right:10px;font-weight:700;white-space:nowrap;min-width:110px;position:sticky;left:0;background:var(--panel);z-index:1}
+.hg .name i{display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:8px;vertical-align:1px}
+.cell{width:24px;height:24px;border-radius:6px;border:1px solid var(--line);background:#0e1530;display:block;padding:0;transition:transform .12s,background .15s}
+.cell:hover{transform:scale(1.12);border-color:var(--muted)}
+.cell.on{border-color:transparent}
+.cell.future{opacity:.35}
+.cell.off{background:repeating-linear-gradient(45deg,transparent 0 3px,var(--line) 3px 4px);border-style:dashed;opacity:.5}
+.cell:disabled{cursor:not-allowed;transform:none}
+.hg .tot{font-size:12px;font-weight:800;min-width:56px;text-align:right;padding-left:8px;white-space:nowrap}
+.hg .tot small{color:var(--muted);font-weight:600}
+.hg .pbar{width:70px;height:6px;border-radius:9px;background:var(--line);overflow:hidden;margin-left:8px}
+.hg .pbar b{display:block;height:100%;border-radius:9px}
+.hg tr.daily td{vertical-align:bottom;height:44px}
+.dbar{width:24px;border-radius:5px 5px 2px 2px;margin:0 auto;min-height:2px;transition:height .3s}
+.hg tr.daily .name,.hg tr.mood .name{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.1em}
+.moodc{width:24px;height:24px;border-radius:6px;border:1px dashed var(--line);background:none;font-size:14px;line-height:1;padding:0}
+.moodc.set{border-style:solid;border-color:transparent;background:#1c2756}
+.empty{color:var(--muted);padding:24px;text-align:center}
+
+/* chart */
+svg.chart{width:100%;height:auto;display:block}
+.legend{display:flex;gap:14px;font-size:11px;color:var(--muted);font-weight:700}
+.legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:6px;vertical-align:3px}
+
+.streaks{display:flex;flex-direction:column;gap:10px}
+.streak{display:flex;align-items:center;gap:10px}
+.streak .n{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.streak .s{font-weight:900;font-size:13px}
+.streak .s small{color:var(--muted);font-weight:600}
+.dot{width:10px;height:10px;border-radius:4px;flex:none}
+
+/* tasks */
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+.day{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;display:flex;flex-direction:column;min-height:320px}
+.day.today{box-shadow:0 0 0 2px var(--accent)}
+.day .dh{padding:10px 12px;color:#0b1020;font-weight:900;font-size:12px;letter-spacing:.08em;text-transform:uppercase;display:flex;justify-content:space-between}
+.day .dh span{font-weight:700;opacity:.75}
+.day .rw{display:grid;place-items:center;padding:12px 0 6px}
+.day ul{list-style:none;margin:0;padding:6px 10px;display:flex;flex-direction:column;gap:6px;flex:1}
+.task{display:flex;align-items:flex-start;gap:8px;background:#0e1530;border:1px solid var(--line);border-radius:10px;padding:7px 8px;font-size:13px}
+.task input{margin:2px 0 0;accent-color:var(--accent);width:15px;height:15px;flex:none}
+.task span{flex:1;word-break:break-word;outline:none}
+.task.done span{text-decoration:line-through;color:var(--muted)}
+.task .x{border:0;background:none;color:var(--muted);padding:0 2px;opacity:0;font-size:14px;line-height:1}
+.task:hover .x,.task:focus-within .x{opacity:1}
+.add{margin:6px 10px 10px;border:1px dashed var(--line);border-radius:10px;background:none;padding:8px 10px;width:calc(100% - 20px);font-size:13px}
+.add:focus{outline:none;border-color:var(--accent2);border-style:solid}
+.wbars{display:flex;align-items:flex-end;gap:10px;height:120px;padding-top:8px}
+.wbars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;font-size:11px;font-weight:800;color:var(--muted)}
+.wbars b{width:100%;max-width:44px;border-radius:8px 8px 3px 3px;min-height:3px;transition:height .4s}
+
+/* insights */
+.heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,12px);gap:3px}
+.heat i{width:12px;height:12px;border-radius:3px;background:#0e1530;border:1px solid var(--line)}
+.mbars{display:flex;align-items:flex-end;gap:6px;height:160px}
+.mbars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;font-size:10px;color:var(--muted);font-weight:800}
+.mbars b{width:100%;border-radius:6px 6px 2px 2px;min-height:2px;background:linear-gradient(var(--accent2),var(--accent))}
+.mbars em{font-style:normal;color:var(--text)}
+
+/* dialog */
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:20px;padding:0;width:min(520px,calc(100vw - 32px))}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.dlg{padding:20px}
+.dlg h2{margin:0 0 4px;font-weight:900;letter-spacing:-.02em}
+.dlg p{color:var(--muted);margin:0 0 16px}
+.hrow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.hrow input[type=text]{flex:1;min-width:0;background:#0e1530;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.hrow input[type=number]{width:64px;background:#0e1530;border:1px solid var(--line);border-radius:10px;padding:8px}
+.swatch{width:30px;height:30px;border-radius:8px;border:2px solid transparent;flex:none}
+.foot{display:flex;justify-content:space-between;gap:8px;margin-top:16px;flex-wrap:wrap}
+.toast{position:fixed;inset:auto auto 20px 50%;margin:0;transform:translateX(-50%);background:#fff;color:#111;border:0;padding:8px 8px 8px 18px;border-radius:999px;font-weight:800;font-size:13px;z-index:50;
+  display:none;align-items:center;gap:12px;max-width:calc(100vw - 32px);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.toast.show{display:flex;animation:toastIn .25s cubic-bezier(.2,.8,.2,1)}
+.toast span{padding:2px 10px 2px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toast button{border:0;background:var(--accent);color:#fff;border-radius:999px;padding:6px 14px;font-weight:800;font-size:12px}
+@keyframes toastIn{from{opacity:0;transform:translateX(-50%) translateY(16px)}}
+
+@media (max-width:1000px){
+  .cards{grid-template-columns:repeat(2,1fr)}
+  .grid2{grid-template-columns:1fr}
+  .week{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+}
+@media (max-width:560px){
+  .bar{height:auto;padding:10px 0;flex-wrap:wrap}
+  .tabs{margin-left:0;order:3;width:100%;justify-content:space-between}
+  .tabs button{flex:1}
+  .bar .tools{margin-left:auto}
+  .head h1{font-size:22px}
+  .nav .lbl{min-width:110px;font-size:13px}
+  .stat .v{font-size:20px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <div class="logo"><b>✓</b><div>steady<br><em>ticks.</em></div></div>
+    <nav class="tabs" role="tablist">
+      <button data-tab="habits" class="on">Habits</button>
+      <button data-tab="tasks">Tasks</button>
+      <button data-tab="insights">Insights</button>
+    </nav>
+    <div class="tools" style="display:flex;gap:6px">
+      <button class="icon-btn sync" id="openSync" title="Sync" aria-label="Sync"><span aria-hidden="true">☁</span><i class="sdot" id="syncDot"></i></button>
+      <button class="icon-btn" id="openSettings" title="Data &amp; settings" aria-label="Data and settings">⚙</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- HABITS -->
+  <section class="view on" id="v-habits">
+    <div class="head">
+      <h1><small>Habit tracker</small><span id="hTitle"></span></h1>
+      <div class="nav">
+        <button class="btn" id="hPrev" aria-label="Previous month">←</button>
+        <div class="lbl" id="hLabel"></div>
+        <button class="btn" id="hNext" aria-label="Next month">→</button>
+        <button class="btn" id="hToday">Today</button>
+        <button class="btn primary" id="editHabits">Edit habits</button>
+      </div>
+    </div>
+    <div class="cards" id="hCards"></div>
+    <div class="card">
+      <div class="section-t"><span>Tick it daily</span><span id="hHint">Click a box to tick · click a mood to log how the day felt</span></div>
+      <div class="scroll" id="hGrid"></div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <div class="section-t"><span>Daily progress &amp; mood</span>
+          <span class="legend"><span><i style="background:var(--accent2)"></i>Completion</span><span><i style="background:var(--w2)"></i>Mood</span></span></div>
+        <div id="hChart"></div>
+      </div>
+      <div class="card">
+        <div class="section-t"><span>Streaks</span><span>now · best</span></div>
+        <div class="streaks" id="hStreaks"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TASKS -->
+  <section class="view" id="v-tasks">
+    <div class="head">
+      <h1><small>Task tracker</small><span id="tTitle"></span></h1>
+      <div class="nav">
+        <button class="btn" id="tPrev" aria-label="Previous week">←</button>
+        <div class="lbl" id="tLabel"></div>
+        <button class="btn" id="tNext" aria-label="Next week">→</button>
+        <button class="btn" id="tToday">This week</button>
+        <button class="btn primary" id="tCarry" hidden></button>
+      </div>
+    </div>
+    <div class="cards" id="tCards"></div>
+    <div class="week" id="tWeek"></div>
+    <div class="card" style="margin-top:12px">
+      <div class="section-t"><span>Week at a glance</span></div>
+      <div class="wbars" id="tBars"></div>
+    </div>
+  </section>
+
+  <!-- INSIGHTS -->
+  <section class="view" id="v-insights">
+    <div class="head">
+      <h1><small>Insights</small><span id="iTitle"></span></h1>
+      <div class="nav">
+        <button class="btn" id="iPrev" aria-label="Previous year">←</button>
+        <div class="lbl" id="iLabel"></div>
+        <button class="btn" id="iNext" aria-label="Next year">→</button>
+      </div>
+    </div>
+    <div class="cards" id="iCards"></div>
+    <div class="card">
+      <div class="section-t"><span>Your year in ticks</span><span>darker = more habits done</span></div>
+      <div class="scroll"><div class="heat" id="iHeat"></div></div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <div class="section-t"><span>Habit completion by month</span></div>
+        <div class="mbars" id="iMonths"></div>
+      </div>
+      <div class="card">
+        <div class="section-t"><span>Mood by weekday</span></div>
+        <div class="streaks" id="iMood"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="section-t"><span>Habits this year</span></div>
+      <div class="streaks" id="iHabits"></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlgHabits">
+  <form method="dialog" class="dlg">
+    <h2>Your habits</h2>
+    <p>Name, colour and monthly goal (days). Click a colour to cycle it.</p>
+    <div id="habitRows"></div>
+    <button type="button" class="btn" id="addHabit">+ Add habit</button>
+    <div class="foot"><span></span><button class="btn primary" value="ok">Done</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgSettings">
+  <form method="dialog" class="dlg">
+    <h2>Your data</h2>
+    <p>Everything is saved in this browser. Sign in with ☁ Sync to keep devices in step, or export a backup file.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" class="btn" id="exportBtn">Export backup</button>
+      <label class="btn" style="cursor:pointer">Import backup<input type="file" id="importFile" accept="application/json" hidden></label>
+      <button type="button" class="btn" id="demoBtn">Fill demo data</button>
+      <button type="button" class="btn" id="resetBtn" style="color:var(--accent2)">Reset everything</button>
+    </div>
+    <div class="foot"><span></span><button class="btn primary" value="ok">Close</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgSync">
+  <form method="dialog" class="dlg">
+    <h2>Sync</h2>
+    <div id="syncBody"></div>
+    <div class="foot"><span></span><button class="btn" value="ok">Close</button></div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const KEY = 'steadyTicks.v1';
+const COLORS = ['#7c5cff','#4f8cff','#2dd4bf','#22c55e','#f59e0b','#f472b6','#ef4444','#a3e635','#38bdf8'];
+const WEEK = ['#7c5cff','#4f8cff','#2dd4bf','#f59e0b','#f472b6','#ef4444'];
+const DAYC = ['#7c5cff','#4f8cff','#2dd4bf','#22c55e','#f59e0b','#f472b6','#ef4444']; // Mon..Sun
+const MOODS = ['', '😞','😕','😐','🙂','😄'];
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DOW = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+
+const $ = s => document.querySelector(s);
+const uid = () => Math.random().toString(36).slice(2, 9);
+const pad = n => String(n).padStart(2, '0');
+const key = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+const monday = d => { const x = new Date(d); x.setHours(0,0,0,0); x.setDate(x.getDate() - ((x.getDay()+6)%7)); return x; };
+const dim = (y, m) => new Date(y, m+1, 0).getDate();
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct = (a, b) => b ? a / b : 0;
+
+/* ---------- sync (Supabase) ----------
+   Paste your project's values here (Supabase → Project Settings → API).
+   The publishable/anon key is meant to be public; Row Level Security keeps each person's row private.
+   Never put the secret / service_role key in this file. */
+const SUPABASE_URL = 'https://jkawrnyjoqxmfilmplaj.supabase.co';   // e.g. 'https://abcdefghijkl.supabase.co'
+const SUPABASE_KEY = 'sb_publishable_6pA-7uqhBwbT6GrSYX3unA_SmI6LnAA';   // the publishable key (sb_publishable_…) or legacy anon key (eyJ…)
+const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
+const TABLE = 'steady_ticks';
+
+const SB = { client: null, user: null, status: 'off', detail: '', timer: null, busy: false, again: false, rev: 0, email: '', step: 'email' };
+const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
+// "dirty" = this device has changes the server hasn't seen. Kept outside the user so edits made while signed out still sync later.
+const isDirty = () => lsGet(KEY + '.dirty') === '1';
+const setDirty = v => lsSet(KEY + '.dirty', v ? '1' : null);
+// lastSync = the server's updated_at we last saw, per user (so switching accounts on one device is safe).
+const lastSync = () => SB.user && lsGet(`${KEY}.sync.${SB.user.id}`);
+const setLastSync = v => SB.user && lsSet(`${KEY}.sync.${SB.user.id}`, v);
+
+function markDirty() {
+  SB.rev++; setDirty(true);
+  if (SB.user) { clearTimeout(SB.timer); SB.timer = setTimeout(sync, 1500); }
+}
+const blank = () => ({ habits: [], checks: {}, mood: {}, tasks: {} });
+// Has anyone actually used this device? (The five starter habits alone don't count.)
+const hasData = d => !!(Object.keys(d.checks).length || Object.keys(d.mood).length || Object.keys(d.tasks).length);
+
+// Combine two copies that both changed since the last sync. Nothing is dropped:
+// habits/tasks are joined by id, a tick or "done" on either side wins, and this device's text/mood wins on clashes.
+function merge(local, remote) {
+  const a = Object.assign(blank(), local), b = Object.assign(blank(), remote), out = blank();
+  const rh = new Map(b.habits.map(h => [h.id, h]));
+  out.habits = [...a.habits.map(h => ({ ...rh.get(h.id), ...h })), ...b.habits.filter(h => !a.habits.some(x => x.id === h.id))];
+  for (const src of [b.checks, a.checks]) for (const k in src) out.checks[k] = { ...out.checks[k], ...src[k] };
+  out.mood = { ...b.mood, ...a.mood };
+  for (const k of new Set([...Object.keys(a.tasks), ...Object.keys(b.tasks)])) {
+    const m = new Map((b.tasks[k] || []).map(t => [t.id, t]));
+    for (const t of a.tasks[k] || []) m.set(t.id, m.has(t.id) ? { ...t, done: t.done || m.get(t.id).done } : t);
+    if (m.size) out.tasks[k] = [...m.values()];
+  }
+  return out;
+}
+
+function setStatus(s, detail = '') {
+  SB.status = s; SB.detail = detail;
+  const dot = $('#syncDot'); if (dot) dot.dataset.s = s;
+  const b = $('#openSync');
+  if (b) b.title = { off: 'Sync (not set up)', signedout: 'Sync: signed out', syncing: 'Syncing…', synced: 'Synced', offline: 'Offline – will sync later', error: 'Sync problem' }[s] || 'Sync';
+  if ($('#dlgSync') && $('#dlgSync').open) renderSyncDialog();
+}
+
+async function sync() {
+  if (!SB.client || !SB.user) return;
+  if (SB.busy) { SB.again = true; return; }
+  if (!navigator.onLine) { setStatus('offline'); return; }
+  SB.busy = true; setStatus('syncing');
+  try {
+    for (let attempt = 0; ; attempt++) {
+      if (attempt > 3) throw new Error('Too many conflicting saves, will retry shortly');
+      const uid = SB.user.id, seen = lastSync(), dirty = isDirty();
+      const { data: row, error } = await SB.client.from(TABLE).select('data, updated_at').eq('user_id', uid).maybeSingle();
+      if (error) throw error;
+
+      let push = dirty || !row;
+      if (row && row.updated_at !== seen) {                       // the server has something new
+        if (dirty || (!seen && hasData(S))) { S = merge(S, row.data); push = true; }   // both sides changed
+        else { S = Object.assign(blank(), row.data); }                                  // only the server changed
+        writeLocal(); renderAll(); if ($('#dlgHabits').open) renderHabitRows();
+      }
+      if (!push) { setLastSync(row.updated_at); break; }
+
+      const rev = SB.rev, now = new Date().toISOString();
+      // Only overwrite the version we just read; if another device saved in between, loop and merge again.
+      const q = row
+        ? SB.client.from(TABLE).update({ data: S, updated_at: now }).eq('user_id', uid).eq('updated_at', row.updated_at)
+        : SB.client.from(TABLE).insert({ user_id: uid, data: S, updated_at: now });
+      const res = await q.select('updated_at');
+      if (res.error) { if (res.error.code === '23505') continue; throw res.error; }
+      if (!res.data || !res.data.length) continue;
+      setLastSync(res.data[0].updated_at);
+      if (SB.rev === rev) setDirty(false); else SB.again = true;   // edits arrived while we were saving
+      break;
+    }
+    SB.lastAt = new Date(); setStatus('synced');
+  } catch (e) {
+    setStatus(navigator.onLine ? 'error' : 'offline', e.message || String(e));
+  } finally {
+    SB.busy = false;
+    if (SB.again) { SB.again = false; clearTimeout(SB.timer); SB.timer = setTimeout(sync, 500); }
+  }
+}
+
+function loadScript(src) {
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+}
+async function initSync() {
+  if (!SUPABASE_URL || !SUPABASE_KEY) { setStatus('off'); return; }
+  try { if (!window.supabase) await loadScript(SUPABASE_JS); }
+  catch { setStatus('offline', 'Could not load the sync library'); return; }
+  SB.client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+  SB.client.auth.onAuthStateChange((event, session) => {
+    const u = session ? session.user : null, changed = (u && u.id) !== (SB.user && SB.user.id);
+    SB.user = u;
+    if (!u) { setStatus('signedout'); return; }
+    // Supabase advises against awaiting its calls inside this callback, so sync on the next tick.
+    if (changed) { if ($('#dlgSync').open) renderSyncDialog(); setTimeout(sync, 0); }
+  });
+  addEventListener('online', sync);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
+  setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 60000);
+}
+
+function renderSyncDialog() {
+  const body = $('#syncBody'), err = SB.detail && SB.status === 'error' ? `<div class="err">${esc(SB.detail)}</div>` : '';
+  if (!SUPABASE_URL || !SUPABASE_KEY) {
+    body.innerHTML = `<p>Sync isn't set up yet. Add your Supabase project URL and publishable key at the top of the script in <code>index.html</code>
+      (look for <code>SUPABASE_URL</code>), and run <code>supabase.sql</code> in your project. Until then everything stays in this browser.</p>`;
+    return;
+  }
+  if (!SB.client) { body.innerHTML = `<p>Can't reach the sync service right now. Your ticks are safe on this device and will sync once you're back online.</p>`; return; }
+  if (SB.user) {
+    const when = SB.lastAt ? SB.lastAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—';
+    const label = { syncing: 'Syncing…', synced: `Synced · last at ${when}`, offline: 'Offline – changes will sync when you reconnect', error: 'Last sync failed' }[SB.status] || '';
+    body.innerHTML = `<p>Signed in as <b>${esc(SB.user.email || '')}</b>. Changes sync automatically across every device you sign in on.</p>
+      <p style="margin:0 0 12px"><span class="sdot" data-s="${SB.status}" style="position:static;display:inline-block;margin-right:8px;box-shadow:none"></span>${label}</p>${err}
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn primary" id="syncNow">Sync now</button>
+        <button type="button" class="btn" id="signOut">Sign out</button>
+        <button type="button" class="btn" id="signOutClear" style="color:var(--accent2)">Sign out &amp; clear this device</button>
+      </div>`;
+    return;
+  }
+  if (SB.step === 'code') {
+    body.innerHTML = `<p>We emailed a code to <b>${esc(SB.email)}</b>. Enter it here (or tap the link in the email on this device).</p>${err}
+      <input class="field code" id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="••••••" aria-label="Code from the email">
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" id="verifyCode">Sign in</button>
+      <button type="button" class="btn" id="backEmail">Use a different email</button></div>`;
+    setTimeout(() => $('#otp') && $('#otp').focus(), 0);
+    return;
+  }
+  body.innerHTML = `<p>Sign in to keep your habits and tasks in step on your phone and computer. No password: we email you a code.</p>${err}
+    <input class="field" id="syncEmail" type="email" autocomplete="email" placeholder="you@example.com" aria-label="Email" value="${esc(SB.email)}">
+    <button type="button" class="btn primary" id="sendCode">Email me a code</button>
+    <p class="note">What's already on this device is kept and added to your account when you sign in.</p>`;
+}
+
+$('#syncBody').addEventListener('click', async e => {
+  const id = e.target.id;
+  if (id === 'sendCode') {
+    const email = $('#syncEmail').value.trim(); if (!/^\S+@\S+\.\S+$/.test(email)) { setStatus(SB.status, ''); toast('Enter a valid email'); return; }
+    e.target.disabled = true; e.target.textContent = 'Sending…';
+    const { error } = await SB.client.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname } });
+    if (error) { SB.status = 'error'; SB.detail = error.message; renderSyncDialog(); SB.status = 'signedout'; return; }
+    SB.email = email; SB.step = 'code'; SB.detail = ''; renderSyncDialog();
+  }
+  if (id === 'verifyCode') {
+    const token = $('#otp').value.replace(/\D/g, ''); if (token.length < 6) { toast('Enter the code from the email'); return; }
+    e.target.disabled = true; e.target.textContent = 'Checking…';
+    const { error } = await SB.client.auth.verifyOtp({ email: SB.email, token, type: 'email' });
+    if (error) { SB.status = 'error'; SB.detail = error.message; renderSyncDialog(); SB.status = 'signedout'; return; }
+    SB.step = 'email'; SB.detail = ''; toast('Signed in – syncing'); // onAuthStateChange takes it from here
+  }
+  if (id === 'backEmail') { SB.step = 'email'; SB.detail = ''; renderSyncDialog(); }
+  if (id === 'syncNow') sync();
+  if (id === 'signOut' || id === 'signOutClear') {
+    if (isDirty() && navigator.onLine) await sync();
+    await SB.client.auth.signOut();
+    if (id === 'signOutClear') { S = fresh(); writeLocal(); setDirty(false); renderAll(); }
+    SB.step = 'email'; renderSyncDialog(); toast(id === 'signOut' ? 'Signed out – data kept on this device' : 'Signed out and cleared');
+  }
+});
+$('#syncBody').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return; e.preventDefault();
+  if (e.target.id === 'syncEmail') $('#sendCode').click();
+  if (e.target.id === 'otp') $('#verifyCode').click();
+});
+$('#openSync').onclick = () => { renderSyncDialog(); $('#dlgSync').showModal(); };
+
+/* ---------- state ---------- */
+function fresh() {
+  return { habits: ['Gym','Read','Water','Journal','Walk'].map((n,i) => ({ id: uid(), name: n, color: COLORS[i], goal: 20 })),
+           checks: {}, mood: {}, tasks: {} };
+}
+function load() {
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.habits)) return Object.assign(fresh(), d); } catch {}
+  return fresh();
+}
+let S = load();
+// writeLocal: just persist. save: persist + remember there are changes to sync.
+function writeLocal() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
+function save() { writeLocal(); markDirty(); }
+
+const t0 = today();
+const V = { tab: 'habits', y: t0.getFullYear(), m: t0.getMonth(), wk: monday(t0), iy: t0.getFullYear() };
+try { const t = localStorage.getItem(KEY + '.tab'); if (t) V.tab = t; } catch {}
+{ const q = new URLSearchParams(location.search).get('tab'); if (q) V.tab = q; }   // home-screen shortcuts
+if (!['habits', 'tasks', 'insights'].includes(V.tab)) V.tab = 'habits';
+
+const isOn = (dk, hid) => !!(S.checks[dk] && S.checks[dk][hid]);
+// A habit only counts on days between its start date and its archive date (exclusive).
+// Habits without `created` (from older saves) count from the beginning.
+const activeOn = (h, dk) => (!h.created || h.created <= dk) && (!h.archived || dk < h.archived);
+const habitsOn = dk => S.habits.filter(h => activeOn(h, dk));
+const liveHabits = () => S.habits.filter(h => !h.archived);
+const inRange = (h, fromK, toK) => (!h.created || h.created <= toK) && (!h.archived || h.archived > fromK);
+function dayDone(dk) { return habitsOn(dk).filter(h => isOn(dk, h.id)).length; }
+function dayPct(dk) { return pct(dayDone(dk), habitsOn(dk).length); }
+
+/* ---------- helpers ---------- */
+function ring(p, size, color, stroke = 8, fs = 16) {
+  const r = (size - stroke) / 2, c = 2 * Math.PI * r, h = size / 2;
+  return `<div class="ringbox" style="width:${size}px;height:${size}px">
+    <svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+      <circle cx="${h}" cy="${h}" r="${r}" fill="none" stroke="var(--line)" stroke-width="${stroke}"/>
+      <circle cx="${h}" cy="${h}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round"
+        stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - Math.min(1, p))}" transform="rotate(-90 ${h} ${h})"/>
+    </svg><div class="pct" style="font-size:${fs}px">${Math.round(p * 100)}<i>%</i></div></div>`;
+}
+function stat(label, value, extra = '') {
+  return `<div class="card stat">${extra}<div><div class="k">${label}</div><div class="v">${value}</div></div></div>`;
+}
+// An open modal dialog makes everything outside it inert, so the toast moves inside
+// the open dialog (if any) to keep its Undo button clickable.
+function hideToast() { $('#toast').classList.remove('show'); }
+function toast(msg, onUndo) {
+  const t = $('#toast');
+  (document.querySelector('dialog[open]') || document.body).appendChild(t);
+  t.innerHTML = `<span>${esc(msg)}</span>` + (onUndo ? '<button type="button">Undo</button>' : '');
+  if (onUndo) t.querySelector('button').onclick = () => { onUndo(); hideToast(); toast('Undone'); };
+  t.classList.remove('show'); void t.offsetWidth;   // restart the entry animation
+  t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(hideToast, onUndo ? 6000 : 1800);
+}
+// Run a change that can be undone: snapshot the data first, then offer Undo in the toast.
+function undoable(msg, change) {
+  const snap = JSON.stringify(S);
+  change(); save(); renderAll();
+  toast(msg, () => { S = JSON.parse(snap); save(); renderAll(); if ($('#dlgHabits').open) renderHabitRows(); });
+}
+
+function streaks(hid, upTo) {
+  // current streak ending today/yesterday, and best ever
+  let cur = 0, d = new Date(upTo);
+  if (!isOn(key(d), hid)) d = addDays(d, -1);
+  while (isOn(key(d), hid)) { cur++; d = addDays(d, -1); }
+  const ks = Object.keys(S.checks).filter(k => S.checks[k][hid]).sort();
+  let best = 0, run = 0, prev = null;
+  for (const k of ks) {
+    const dt = new Date(k + 'T00:00:00');
+    run = prev && Math.round((dt - prev) / 864e5) === 1 ? run + 1 : 1;
+    best = Math.max(best, run); prev = dt;
+  }
+  return { cur, best };
+}
+
+/* ---------- HABITS ---------- */
+function renderHabits() {
+  const { y, m } = V, n = dim(y, m), td = today();
+  $('#hTitle').textContent = `${MONTHS[m]} ${y}`;
+  $('#hLabel').textContent = `${MON[m]} ${y}`;
+  // elapsed days (for fair %)
+  const first = new Date(y, m, 1), last = new Date(y, m, n);
+  const elapsed = td < first ? 0 : td > last ? n : td.getDate();
+  const H = S.habits.filter(h => inRange(h, key(first), key(last)));  // habits that existed this month
+
+  // grid
+  if (!H.length) { $('#hGrid').innerHTML = `<div class="empty">No habits for this month. Hit <b>Edit habits</b> to add one.</div>`; }
+  else {
+    let wk = '<tr class="wk"><th class="name"></th>';
+    for (let w = 0; w * 7 < n; w++) { const span = Math.min(7, n - w * 7); wk += `<th colspan="${span}" style="background:${WEEK[w]}">WEEK ${w + 1}</th>`; }
+    wk += '<th></th><th></th></tr>';
+    let hd = '<tr><th class="name"></th>';
+    for (let d = 1; d <= n; d++) {
+      const dt = new Date(y, m, d), isT = +dt === +td;
+      hd += `<th class="${isT ? 'today' : ''}">${'MTWTFSS'[(dt.getDay() + 6) % 7]}<span class="dn">${d}</span></th>`;
+    }
+    hd += '<th class="tot">Done</th><th></th></tr>';
+    let body = '';
+    for (const h of H) {
+      let row = `<tr><td class="name"><i style="background:${h.color}"></i>${esc(h.name)}${h.archived ? ' <small style="color:var(--muted)">(archived)</small>' : ''}</td>`, c = 0;
+      for (let d = 1; d <= n; d++) {
+        const dt = new Date(y, m, d), dk = key(dt), act = activeOn(h, dk), on = act && isOn(dk, h.id); if (on) c++;
+        const col = WEEK[Math.floor((d - 1) / 7)];
+        const after = h.archived && dk >= h.archived;   // after archiving: locked
+        const before = !act && !after;                  // before start: ticking it moves the start date back
+        row += `<td><button class="cell${on ? ' on' : ''}${dt > td ? ' future' : ''}${act ? '' : ' off'}" data-d="${dk}" data-h="${h.id}"
+          style="${on ? `background:${col}` : ''}" aria-label="${esc(h.name)} ${dk}${before ? ' (before this habit started)' : ''}" aria-pressed="${on}"
+          ${after ? 'disabled' : ''} title="${before ? 'Before this habit started – tick to start it from this day' : after ? 'Archived' : ''}"></button></td>`;
+      }
+      const g = h.goal || n, p = Math.min(1, c / g);
+      row += `<td class="tot">${c}<small>/${g}</small></td><td><div class="pbar"><b style="width:${p * 100}%;background:${h.color}"></b></div></td></tr>`;
+      body += row;
+    }
+    // daily %
+    let daily = '<tr class="daily"><td class="name">Daily</td>';
+    for (let d = 1; d <= n; d++) {
+      const dk = key(new Date(y, m, d)), p = dayPct(dk);
+      daily += `<td title="${Math.round(p * 100)}%"><div class="dbar" style="height:${Math.max(2, p * 40)}px;background:${p ? WEEK[Math.floor((d - 1) / 7)] : 'var(--line)'}"></div></td>`;
+    }
+    daily += '<td></td><td></td></tr>';
+    let mood = '<tr class="mood"><td class="name">Mood</td>';
+    for (let d = 1; d <= n; d++) {
+      const dk = key(new Date(y, m, d)), v = S.mood[dk] || 0;
+      mood += `<td><button class="moodc${v ? ' set' : ''}" data-mood="${dk}" title="How did ${dk} feel?">${MOODS[v]}</button></td>`;
+    }
+    mood += '<td></td><td></td></tr>';
+    $('#hGrid').innerHTML = `<table class="hg"><thead>${wk}${hd}</thead><tbody>${body}${daily}${mood}</tbody></table>`;
+  }
+
+  // stats
+  let ticks = 0, possible = 0, perfect = 0, moods = [];
+  for (let d = 1; d <= n; d++) {
+    const dk = key(new Date(y, m, d)), c = dayDone(dk), a = habitsOn(dk).length; ticks += c;
+    if (d <= elapsed) possible += a;
+    if (a && c === a) perfect++;
+    if (S.mood[dk]) moods.push(S.mood[dk]);
+  }
+  const mp = pct(ticks, possible);
+  const avgMood = moods.length ? moods.reduce((a, b) => a + b, 0) / moods.length : 0;
+  $('#hCards').innerHTML =
+    stat('Month progress', `${Math.round(mp * 100)}<span>%</span>`, ring(mp, 64, 'var(--accent2)', 7, 0).replace(/<div class="pct".*?<\/div>/, '')) +
+    stat('Boxes ticked', `${ticks}<span> / ${possible}</span>`) +
+    stat('Perfect days', `${perfect}<span> days</span>`) +
+    stat('Avg mood', avgMood ? `${MOODS[Math.round(avgMood)]} ${avgMood.toFixed(1)}` : '<span>log a mood</span>');
+
+  // chart
+  const W = 700, Hh = 180, P = 24, sx = d => P + (d - 1) * (W - 2 * P) / Math.max(1, n - 1), sy = v => Hh - P - v * (Hh - 2 * P);
+  let comp = [], md = [];
+  for (let d = 1; d <= elapsed; d++) {
+    const dk = key(new Date(y, m, d));
+    comp.push([sx(d), sy(dayPct(dk))]);
+    if (S.mood[dk]) md.push([sx(d), sy((S.mood[dk] - 1) / 4)]);
+  }
+  const path = pts => pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
+  const area = comp.length ? path(comp) + `L${comp[comp.length - 1][0]} ${sy(0)}L${comp[0][0]} ${sy(0)}Z` : '';
+  let grid = ''; for (const g of [0, .5, 1]) grid += `<line x1="${P}" x2="${W - P}" y1="${sy(g)}" y2="${sy(g)}" stroke="var(--line)" stroke-dasharray="3 4"/><text x="0" y="${sy(g) + 4}" fill="var(--muted)" font-size="10" font-weight="700">${g * 100}</text>`;
+  let xl = ''; for (let d = 1; d <= n; d += 7) xl += `<text x="${sx(d)}" y="${Hh - 4}" fill="var(--muted)" font-size="10" font-weight="700" text-anchor="middle">${d}</text>`;
+  $('#hChart').innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Daily completion and mood chart">
+    <defs><linearGradient id="ga" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fb7185" stop-opacity=".35"/><stop offset="1" stop-color="#fb7185" stop-opacity="0"/></linearGradient></defs>
+    ${grid}${xl}
+    ${area ? `<path d="${area}" fill="url(#ga)"/><path d="${path(comp)}" fill="none" stroke="var(--accent2)" stroke-width="2.5" stroke-linejoin="round"/>` : `<text x="${W / 2}" y="${Hh / 2}" fill="var(--muted)" text-anchor="middle" font-weight="700">Nothing to chart yet for this month</text>`}
+    ${md.length > 1 ? `<path d="${path(md)}" fill="none" stroke="var(--w2)" stroke-width="2" stroke-dasharray="5 4"/>` : ''}
+    ${md.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="var(--w2)"/>`).join('')}
+  </svg>`;
+
+  // streaks
+  const LH = liveHabits();
+  $('#hStreaks').innerHTML = LH.length ? LH.map(h => { const s = streaks(h.id, td);
+    return `<div class="streak"><span class="dot" style="background:${h.color}"></span><span class="n">${esc(h.name)}</span><span class="s">🔥 ${s.cur} <small>· ${s.best}</small></span></div>`; }).join('')
+    : '<div class="empty">Add a habit to start a streak.</div>';
+}
+
+$('#hGrid').addEventListener('click', e => {
+  const c = e.target.closest('.cell');
+  if (c) {
+    const { d, h } = c.dataset, habit = S.habits.find(x => x.id === h); S.checks[d] = S.checks[d] || {};
+    if (S.checks[d][h]) { delete S.checks[d][h]; if (!Object.keys(S.checks[d]).length) delete S.checks[d]; }
+    else {
+      S.checks[d][h] = 1;
+      if (habit.created && d < habit.created) { habit.created = d; toast(`${habit.name} now starts on ${d}`); }
+    }
+    save(); renderHabits();
+    const a = habitsOn(d).length; if (a && dayDone(d) === a) toast('Every habit ticked for that day ✓');
+    return;
+  }
+  const mb = e.target.closest('[data-mood]');
+  if (mb) { const dk = mb.dataset.mood; const v = ((S.mood[dk] || 0) + 1) % 6; if (v) S.mood[dk] = v; else delete S.mood[dk]; save(); renderHabits(); }
+});
+function shiftMonth(n) { const d = new Date(V.y, V.m + n, 1); V.y = d.getFullYear(); V.m = d.getMonth(); renderHabits(); }
+$('#hPrev').onclick = () => shiftMonth(-1);
+$('#hNext').onclick = () => shiftMonth(1);
+$('#hToday').onclick = () => { const t = today(); V.y = t.getFullYear(); V.m = t.getMonth(); renderHabits(); };
+
+/* habit editor */
+function renderHabitRows() {
+  const live = liveHabits(), arch = S.habits.filter(h => h.archived);
+  $('#habitRows').innerHTML = (live.map(h => `<div class="hrow" data-id="${h.id}">
+    <button type="button" class="swatch" style="background:${h.color}" data-act="color" aria-label="Change colour"></button>
+    <input type="text" value="${esc(h.name)}" data-act="name" aria-label="Habit name" maxlength="40">
+    <input type="number" min="1" max="31" value="${h.goal || 20}" data-act="goal" aria-label="Monthly goal in days">
+    <button type="button" class="btn" data-act="up" aria-label="Move up">↑</button>
+    <button type="button" class="btn" data-act="archive" title="Stop tracking from tomorrow. Past ticks are kept.">Archive</button>
+  </div>`).join('') || '<p>No active habits.</p>') +
+  (arch.length ? `<div class="section-t" style="margin-top:16px">Archived</div>` + arch.map(h => `<div class="hrow" data-id="${h.id}">
+    <span class="swatch" style="background:${h.color};opacity:.5"></span>
+    <span style="flex:1;color:var(--muted);font-weight:700">${esc(h.name)} <small>· until ${h.archived}</small></span>
+    <button type="button" class="btn" data-act="restore">Restore</button>
+    <button type="button" class="btn" data-act="del" style="color:var(--accent2)" title="Delete the habit and all its ticks">Delete</button>
+  </div>`).join('') : '');
+}
+$('#editHabits').onclick = () => { renderHabitRows(); $('#dlgHabits').showModal(); };
+$('#addHabit').onclick = () => {
+  S.habits.push({ id: uid(), name: 'New habit', color: COLORS[S.habits.length % COLORS.length], goal: 20, created: key(today()) });
+  save(); renderHabitRows();
+  const ins = $('#habitRows').querySelectorAll('input[type=text]'); ins[ins.length - 1].select();
+};
+const habitById = id => S.habits.find(h => h.id === id);
+$('#habitRows').addEventListener('input', e => {
+  const r = e.target.closest('.hrow'); if (!r) return; const h = habitById(r.dataset.id);
+  if (e.target.dataset.act === 'name') h.name = e.target.value.trim() || 'Habit';
+  if (e.target.dataset.act === 'goal') h.goal = Math.max(1, Math.min(31, +e.target.value || 1));
+  save();
+});
+$('#habitRows').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); const r = e.target.closest('.hrow'); if (!b || !r) return;
+  const h = habitById(r.dataset.id), i = S.habits.indexOf(h), act = b.dataset.act;
+  if (act === 'color') { h.color = COLORS[(COLORS.indexOf(h.color) + 1) % COLORS.length]; save(); }
+  else if (act === 'up') {
+    let j = i - 1; while (j >= 0 && S.habits[j].archived) j--;   // swap with the previous active habit
+    if (j < 0) return; [S.habits[j], S.habits[i]] = [S.habits[i], S.habits[j]]; save();
+  }
+  else if (act === 'archive') undoable(`Archived "${h.name}"`, () => { h.archived = key(addDays(today(), 1)); });
+  else if (act === 'restore') { delete h.archived; save(); toast(`Restored "${h.name}"`); }
+  else if (act === 'del') undoable(`Deleted "${h.name}"`, () => {
+    S.habits.splice(i, 1);
+    for (const k in S.checks) { delete S.checks[k][h.id]; if (!Object.keys(S.checks[k]).length) delete S.checks[k]; }
+  });
+  else return;
+  renderHabitRows();
+});
+$('#dlgHabits').addEventListener('close', renderAll);
+// When a dialog closes, put the toast back on the page so it isn't hidden with the dialog.
+document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () => document.body.appendChild($('#toast'))));
+
+/* ---------- TASKS ---------- */
+function renderTasks() {
+  const ws = V.wk, we = addDays(ws, 6), td = today();
+  const fmt = d => `${d.getDate()} ${MON[d.getMonth()]}`;
+  $('#tTitle').textContent = `Week of ${fmt(ws)}`;
+  $('#tLabel').textContent = `${fmt(ws)} – ${fmt(we)}`;
+  let tot = 0, done = 0, html = '', bars = '';
+  const per = [];
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(ws, i), dk = key(d), list = S.tasks[dk] || [];
+    const dn = list.filter(t => t.done).length; tot += list.length; done += dn;
+    const p = pct(dn, list.length); per.push(p);
+    html += `<div class="day${+d === +td ? ' today' : ''}" data-day="${dk}">
+      <div class="dh" style="background:${DAYC[i]}">${DOW[i]}<span>${d.getDate()} ${MON[d.getMonth()]}</span></div>
+      <div class="rw">${ring(p, 72, DAYC[i], 7, 15)}</div>
+      <ul>${list.map(t => `<li class="task${t.done ? ' done' : ''}" data-id="${t.id}">
+        <input type="checkbox" ${t.done ? 'checked' : ''} aria-label="Done">
+        <span contenteditable="true" spellcheck="false">${esc(t.text)}</span>
+        <button class="x" aria-label="Delete task">✕</button></li>`).join('')}</ul>
+      <input class="add" placeholder="+ Add a task" aria-label="Add a task for ${DOW[i]}" maxlength="120">
+    </div>`;
+    bars += `<div><span style="color:var(--text)">${list.length ? Math.round(p * 100) + '%' : '–'}</span><b style="height:${Math.max(3, p * 85)}%;background:${DAYC[i]}"></b>${DOW[i]}</div>`;
+  }
+  $('#tWeek').innerHTML = html;
+  $('#tBars').innerHTML = bars;
+  const left = overdue().length, cb = $('#tCarry');
+  cb.hidden = !left;
+  cb.textContent = `Move ${left} unfinished to today`;
+  cb.title = 'Moves every unticked task from earlier days onto today';
+  const wp = pct(done, tot);
+  const bestI = per.indexOf(Math.max(...per));
+  $('#tCards').innerHTML =
+    stat('Week progress', `${Math.round(wp * 100)}<span>%</span>`, ring(wp, 64, 'var(--accent2)', 7, 0).replace(/<div class="pct".*?<\/div>/, '')) +
+    stat('Tasks done', `${done}<span> / ${tot}</span>`) +
+    stat('Still open', `${tot - done}<span> tasks</span>`) +
+    stat('Best day', tot ? `${DOW[bestI]}<span> ${Math.round(per[bestI] * 100)}%</span>` : '<span>add a task</span>');
+}
+// Unticked tasks on days before today, as [dayKey, task] pairs.
+function overdue() {
+  const tk = key(today()), out = [];
+  for (const k of Object.keys(S.tasks).sort()) if (k < tk) for (const t of S.tasks[k]) if (!t.done) out.push([k, t]);
+  return out;
+}
+$('#tCarry').onclick = () => {
+  const items = overdue(); if (!items.length) return;
+  undoable(`Moved ${items.length} task${items.length > 1 ? 's' : ''} to today`, () => {
+    const tk = key(today());
+    for (const [k, t] of items) {
+      S.tasks[k] = S.tasks[k].filter(x => x !== t); if (!S.tasks[k].length) delete S.tasks[k];
+      (S.tasks[tk] = S.tasks[tk] || []).push(t);
+    }
+    V.wk = monday(today());
+  });
+};
+function findTask(el) { const day = el.closest('.day').dataset.day, id = el.closest('.task').dataset.id; return { day, list: S.tasks[day], i: S.tasks[day].findIndex(t => t.id === id) }; }
+$('#tWeek').addEventListener('keydown', e => {
+  if (e.target.classList.contains('add') && e.key === 'Enter') {
+    const v = e.target.value.trim(); if (!v) return; const dk = e.target.closest('.day').dataset.day;
+    (S.tasks[dk] = S.tasks[dk] || []).push({ id: uid(), text: v, done: false }); save(); renderTasks();
+    const again = $(`#tWeek .day[data-day="${dk}"] .add`); again && again.focus();
+  }
+  if (e.target.matches('.task span') && e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+});
+$('#tWeek').addEventListener('change', e => {
+  if (e.target.matches('.task input')) { const { list, i } = findTask(e.target); list[i].done = e.target.checked; save(); renderTasks(); }
+});
+$('#tWeek').addEventListener('focusout', e => {
+  if (e.target.matches('.task span')) { const { day, list, i } = findTask(e.target); const v = e.target.textContent.trim();
+    if (i < 0 || list[i].text === v) return;
+    if (!v) { e.target.textContent = list[i].text; removeTask(e.target); return; }
+    list[i].text = v; save(); renderTasks(); }
+});
+function removeTask(el) {
+  const { day, i } = findTask(el); const name = S.tasks[day][i].text;
+  undoable(`Deleted "${name.length > 30 ? name.slice(0, 30) + '…' : name}"`, () => {
+    S.tasks[day].splice(i, 1); if (!S.tasks[day].length) delete S.tasks[day];
+  });
+}
+// mousedown keeps the task text from blurring (and re-rendering) before the click lands
+$('#tWeek').addEventListener('mousedown', e => { if (e.target.matches('.task .x')) e.preventDefault(); });
+$('#tWeek').addEventListener('click', e => { if (e.target.matches('.task .x')) removeTask(e.target); });
+$('#tPrev').onclick = () => { V.wk = addDays(V.wk, -7); renderTasks(); };
+$('#tNext').onclick = () => { V.wk = addDays(V.wk, 7); renderTasks(); };
+$('#tToday').onclick = () => { V.wk = monday(today()); renderTasks(); };
+
+/* ---------- INSIGHTS ---------- */
+function renderInsights() {
+  const y = V.iy, td = today(), H = S.habits.filter(h => inRange(h, `${y}-01-01`, `${y}-12-31`));
+  $('#iTitle').textContent = `${y} at a glance`; $('#iLabel').textContent = y;
+  // heatmap (Mon-first columns)
+  const start = monday(new Date(y, 0, 1)), end = new Date(y, 11, 31);
+  let cells = '', ticks = 0, tasksDone = 0, tasksAll = 0, active = 0;
+  for (let d = new Date(start); d <= end || (d.getDay() + 6) % 7 !== 0; d = addDays(d, 1)) {
+    const inY = d.getFullYear() === y, dk = key(d), p = inY ? dayPct(dk) : 0;
+    const bg = !inY ? 'transparent' : p ? `rgba(251,113,133,${0.2 + p * 0.8})` : '';
+    cells += `<i title="${inY ? dk + ' · ' + Math.round(p * 100) + '%' : ''}" style="${bg ? `background:${bg};border-color:transparent` : ''}${!inY ? ';border:0' : ''}"></i>`;
+    if (d > end && (d.getDay() + 6) % 7 === 6) break;
+  }
+  $('#iHeat').innerHTML = cells;
+  // months
+  let mb = '';
+  for (let m = 0; m < 12; m++) {
+    const n = dim(y, m), first = new Date(y, m, 1), last = new Date(y, m, n);
+    const el = td < first ? 0 : td > last ? n : td.getDate();
+    let t = 0, poss = 0;
+    for (let d = 1; d <= n; d++) { const dk = key(new Date(y, m, d)); t += dayDone(dk); if (d <= el) poss += habitsOn(dk).length; }
+    const p = pct(t, poss);
+    mb += `<div><em>${el ? Math.round(p * 100) + '%' : ''}</em><b style="height:${Math.max(1, p * 80)}%;${el ? '' : 'opacity:.2'}"></b>${MON[m][0]}</div>`;
+  }
+  $('#iMonths').innerHTML = mb;
+  // totals
+  for (const k in S.checks) if (k.startsWith(y + '-')) { const c = dayDone(k); ticks += c; if (c) active++; }
+  for (const k in S.tasks) if (k.startsWith(y + '-')) { tasksAll += S.tasks[k].length; tasksDone += S.tasks[k].filter(t => t.done).length; }
+  // mood by weekday
+  const mw = Array.from({ length: 7 }, () => []);
+  for (const k in S.mood) if (k.startsWith(y + '-')) mw[(new Date(k + 'T00:00:00').getDay() + 6) % 7].push(S.mood[k]);
+  $('#iMood').innerHTML = mw.map((a, i) => { const v = a.length ? a.reduce((x, z) => x + z, 0) / a.length : 0;
+    return `<div class="streak"><span class="dot" style="background:${DAYC[i]}"></span><span class="n">${DOW[i]}</span>
+    <div class="pbar" style="flex:2;height:6px;background:var(--line);border-radius:9px;overflow:hidden"><b style="display:block;height:100%;width:${v / 5 * 100}%;background:${DAYC[i]}"></b></div>
+    <span class="s" style="min-width:48px;text-align:right">${v ? MOODS[Math.round(v)] + ' ' + v.toFixed(1) : '<small>–</small>'}</span></div>`; }).join('');
+  // per habit
+  $('#iHabits').innerHTML = H.length ? H.map(h => { let c = 0; for (const k in S.checks) if (k.startsWith(y + '-') && S.checks[k][h.id]) c++;
+    const s = streaks(h.id, td);
+    return `<div class="streak"><span class="dot" style="background:${h.color}"></span><span class="n">${esc(h.name)}</span>
+      <div style="flex:2;height:6px;background:var(--line);border-radius:9px;overflow:hidden"><b style="display:block;height:100%;width:${Math.min(100, c / 365 * 100)}%;background:${h.color}"></b></div>
+      <span class="s" style="min-width:110px;text-align:right">${c} days <small>· best ${s.best}${h.archived ? ' · archived' : ''}</small></span></div>`; }).join('') : '<div class="empty">No habits this year.</div>';
+  const yearDays = Math.max(0, Math.min(366, Math.round(((td > end ? end : td) - new Date(y, 0, 1)) / 864e5) + 1));
+  $('#iCards').innerHTML = stat('Boxes ticked', ticks) + stat('Active days', `${active}<span> / ${yearDays}</span>`) +
+    stat('Tasks done', `${tasksDone}<span> / ${tasksAll}</span>`) + stat('Moods logged', Object.keys(S.mood).filter(k => k.startsWith(y + '-')).length);
+}
+$('#iPrev').onclick = () => { V.iy--; renderInsights(); };
+$('#iNext').onclick = () => { V.iy++; renderInsights(); };
+
+/* ---------- tabs, settings ---------- */
+function setTab(t) {
+  V.tab = t; try { localStorage.setItem(KEY + '.tab', t); } catch {}
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + t));
+  renderAll();
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+function renderAll() { ({ habits: renderHabits, tasks: renderTasks, insights: renderInsights })[V.tab](); }
+
+$('#openSettings').onclick = () => $('#dlgSettings').showModal();
+$('#exportBtn').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' }));
+  a.download = `steady-ticks-${key(today())}.json`; a.click(); URL.revokeObjectURL(a.href);
+};
+$('#importFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  let d;
+  try { d = JSON.parse(await f.text()); if (!Array.isArray(d.habits)) throw 0; }
+  catch { toast('That file is not a Steady Ticks backup'); e.target.value = ''; return; }
+  undoable('Backup imported', () => { S = Object.assign(fresh(), d); });
+  e.target.value = '';
+};
+$('#resetBtn').onclick = () => {
+  if (!confirm('Delete all habits, ticks, moods and tasks in this browser?')) return;
+  $('#dlgSettings').close();
+  undoable('Everything cleared', () => { S = fresh(); });
+};
+$('#demoBtn').onclick = () => {
+  if (!confirm('Add sample ticks, moods and tasks for the last 60 days? Existing data is kept.')) return;
+  const td = today(), sample = ['Send invoice', 'Book dentist', 'Plan the weekend', 'Groceries', 'Call mum', 'Clean desk', 'Reply to emails'];
+  for (let i = 0; i < 60; i++) {
+    const d = addDays(td, -i), dk = key(d);
+    S.habits.forEach((h, j) => { if (Math.random() < 0.55 + 0.08 * ((j + i) % 4)) (S.checks[dk] = S.checks[dk] || {})[h.id] = 1; });
+    if (Math.random() < .8) S.mood[dk] = 2 + Math.floor(Math.random() * 4);
+  }
+  const ws = monday(td);
+  for (let i = 0; i < 7; i++) { const dk = key(addDays(ws, i)); if (S.tasks[dk]) continue;
+    S.tasks[dk] = sample.slice(0, 1 + (i * 3) % 4).map((t, j) => ({ id: uid(), text: sample[(i + j) % sample.length], done: addDays(ws, i) <= td && Math.random() < .7 })); }
+  save(); renderAll(); $('#dlgSettings').close(); toast('Demo data added');
+};
+
+setTab(V.tab);
+
+// Re-render when the date rolls over (app left open overnight, or reopened from the home screen).
+let lastDay = key(today());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && key(today()) !== lastDay) { lastDay = key(today()); renderAll(); }
+});
+
+initSync();
+
+// Offline + installable. Service workers need http(s), so skip when opened as a local file.
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
