@@ -336,42 +336,6 @@
   }
   PT.pageText = pageText;
 
-  // ───────────── docx writer (text only) ─────────────
-  function xmlEsc(s) {
-    return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  }
-  async function makeDocx(pages, title) {
-    await PT.need('jszip');
-    const paras = [];
-    pages.forEach((text, i) => {
-      const blocks = text.split(/\n\s*\n/);
-      blocks.forEach((b, bi) => {
-        const lines = b.split('\n');
-        // Re-flow wrapped lines: join lines that don't end a sentence
-        const runs = [];
-        let cur = '';
-        lines.forEach((l) => {
-          const t = l.trim();
-          if (!t) return;
-          if (cur && /[.!?:;)\]"”]$/.test(cur) && /^[A-Z0-9•\-–(]/.test(t)) { runs.push(cur); cur = t; } else cur = cur ? (cur.endsWith('-') ? cur.slice(0, -1) + t : cur + ' ' + t) : t;
-        });
-        if (cur) runs.push(cur);
-        const br = i > 0 && bi === 0 ? '<w:r><w:br w:type="page"/></w:r>' : '';
-        if (!runs.length && br) paras.push(`<w:p>${br}</w:p>`);
-        runs.forEach((r, ri) => paras.push(`<w:p>${ri === 0 ? br : ''}<w:r><w:t xml:space="preserve">${xmlEsc(r)}</w:t></w:r></w:p>`));
-      });
-      if (!blocks.join('').trim() && i > 0) paras.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
-    });
-    const z = new window.JSZip();
-    z.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>');
-    z.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>');
-    z.file('word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
-    z.file('word/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="22"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults></w:styles>');
-    z.file('docProps/core.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${xmlEsc(title)}</dc:title></cp:coreProperties>`);
-    z.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paras.join('') || '<w:p/>'}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`);
-    return z.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', compression: 'DEFLATE' });
-  }
-
   // ═════════════════════════════ ORGANIZE ═════════════════════════════
 
   def({
@@ -979,22 +943,30 @@
 
   def({
     id: 'pdf2word', cat: 'convert', icon: 'word', title: 'PDF to Word',
-    desc: 'Convert a PDF’s text into an editable Word (.docx) document.',
+    desc: 'Turn a PDF into an editable Word document with its headings, fonts, tables, images and links.',
     keywords: 'docx doc microsoft office editable convert',
     action: 'Convert to Word',
+    opts: { images: true, colors: true, pageBreaks: true },
     render(S) {
       S.work.innerHTML = '';
       S.work.appendChild(PT.fileSummary(S.items[0]));
-      S.panel.innerHTML = `<h3>Convert to .docx</h3><p class="note">The text is converted into editable paragraphs, one Word page per PDF page. Images and exact layout aren’t carried over.</p>`;
+      S.panel.innerHTML = `<h3>Convert to .docx</h3>
+        <p class="note">Text becomes editable paragraphs with its fonts, sizes, bold/italic, colours and links. Headings, lists, tables and two-column layouts are rebuilt. Scanned pages are inserted as pictures.</p>
+        ${check('images', 'Include images', S.opt.images)}
+        ${check('colors', 'Keep text colours', S.opt.colors)}
+        ${check('pageBreaks', 'Start each PDF page on a new page', S.opt.pageBreaks)}`;
     },
     status(S) { return { ok: true, meta: PT.describe(S.items[0]) }; },
     async run(S, progress) {
       const d = S.items[0];
-      const pages = [];
-      for (let i = 0; i < d.numPages; i++) { progress((i / d.numPages) * 0.9, `Reading page ${i + 1}`); pages.push(await pageText(d, i)); }
-      if (!pages.join('').trim()) throw new Error('No text found — this looks like a scanned PDF, so there’s nothing to convert.');
-      const blob = await makeDocx(pages, PT.baseName(d.name));
-      return { outputs: [out(pdfName(d, '', 'docx'), blob)], summary: `Converted ${PT.plural(d.numPages, 'page')} into an editable Word document.` };
+      const { blob, stats } = await PT.pdfToDocx(d, { ...S.opt, title: PT.baseName(d.name) }, progress);
+      const bits = [];
+      if (stats.tables) bits.push(PT.plural(stats.tables, 'table'));
+      if (stats.pics) bits.push(PT.plural(stats.pics, 'image'));
+      let summary = `Converted ${PT.plural(d.numPages, 'page')} into an editable Word document${bits.length ? ` with ${bits.join(' and ')}` : ''}.`;
+      if (stats.scanned === stats.pages) summary = `This PDF is scanned (its pages are pictures), so each page was inserted as an image. The text isn’t editable.`;
+      else if (stats.scanned) summary += ` ${PT.plural(stats.scanned, 'scanned page')} ${stats.scanned === 1 ? 'was' : 'were'} inserted as ${stats.scanned === 1 ? 'a picture' : 'pictures'}.`;
+      return { outputs: [out(pdfName(d, '', 'docx'), blob)], summary };
     },
   });
 

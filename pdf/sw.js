@@ -1,7 +1,7 @@
 // PDF Tools service worker: app shell is network-first (so updates show up),
 // versioned CDN libraries are cache-first (they never change).
-const CACHE = 'pdf-tools-v2';
-const SHELL = ['./', 'index.html', 'style.css', 'core.js', 'ui.js', 'viewer.js', 'tools.js', 'app.js', 'manifest.json', 'icon.svg'];
+const CACHE = 'pdf-tools-v3';
+const SHELL = ['./', 'index.html', 'style.css', 'core.js', 'ui.js', 'viewer.js', 'docx.js', 'tools.js', 'app.js', 'manifest.json', 'icon.svg'];
 const LIBS = [
   'https://cdn.jsdelivr.net/npm/@cantoo/pdf-lib@2.11.1/dist/pdf-lib.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
