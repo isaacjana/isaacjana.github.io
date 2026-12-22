@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <!-- Inter for the UI; the script faces are only downloaded when you type a signature -->
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Caveat:wght@500&family=Dancing+Script:wght@600&family=Great+Vibes&family=Homemade+Apple&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261222">
   <script>
     // set the theme before first paint to avoid a flash
     try { var t = JSON.parse(localStorage.getItem('pdftools:theme') || '"auto"'); if (t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.theme = 'dark'; } catch (e) {}
@@ -49,11 +49,25 @@
 
   <div id="toasts" aria-live="polite"></div>
 
-  <script src="core.js"></script>
-  <script src="ui.js"></script>
-  <script src="viewer.js"></script>
-  <script src="docx.js"></script>
-  <script src="tools.js"></script>
-  <script src="app.js"></script>
+  <script src="core.js?v=20261222"></script>
+  <script src="ui.js?v=20261222"></script>
+  <script src="viewer.js?v=20261222"></script>
+  <script src="docx.js?v=20261222"></script>
+  <script src="tools.js?v=20261222"></script>
+  <script src="app.js?v=20261222"></script>
+  <script>
+    // If the app didn't start (usually an outdated file left in the browser cache), offer a clean reload.
+    setTimeout(function () {
+      if (window.PT && PT.booted) return;
+      var main = document.getElementById('app');
+      main.innerHTML = '<div class="wrap" style="padding-top:40px;padding-bottom:40px"><p class="note warn">PDF Tools didn’t load properly. This usually means your browser kept part of an older version.</p><p style="margin-top:14px"><button class="btn primary" id="boot-fix" type="button">Reload the latest version</button></p></div>';
+      document.getElementById('boot-fix').onclick = function () {
+        var jobs = [];
+        if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+        if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+        Promise.all(jobs).catch(function () {}).then(function () { location.replace(location.pathname + '?r=' + Date.now() + location.hash); });
+      };
+    }, 4000);
+  </script>
 </body>
 </html>

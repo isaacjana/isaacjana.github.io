@@ -1,7 +1,8 @@
 // PDF Tools service worker: app shell is network-first (so updates show up),
 // versioned CDN libraries are cache-first (they never change).
-const CACHE = 'pdf-tools-v3';
-const SHELL = ['./', 'index.html', 'style.css', 'core.js', 'ui.js', 'viewer.js', 'docx.js', 'tools.js', 'app.js', 'manifest.json', 'icon.svg'];
+const CACHE = 'pdf-tools-v4';
+const V = '?v=20261222'; // keep in step with the ?v= in index.html
+const SHELL = ['./', 'index.html', 'manifest.json', 'icon.svg', ...['style.css', 'core.js', 'ui.js', 'viewer.js', 'docx.js', 'tools.js', 'app.js'].map((f) => f + V)];
 const LIBS = [
   'https://cdn.jsdelivr.net/npm/@cantoo/pdf-lib@2.11.1/dist/pdf-lib.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
@@ -11,7 +12,8 @@ const LIBS = [
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then(async (c) => {
-    await c.addAll(SHELL);
+    // bypass the HTTP cache so an old copy can never be stored as the new version
+    await c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })));
     // libraries are best-effort: the app also caches them on first use
     await Promise.all(LIBS.map((u) => fetch(u, { mode: 'cors' }).then((r) => r.ok && c.put(u, r)).catch(() => {})));
   }).then(() => self.skipWaiting()));
@@ -35,8 +37,8 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (url.origin === location.origin) {
-    // network-first for our own files, falling back to cache offline
-    e.respondWith(fetch(req).then((res) => {
+    // network-first for our own files (revalidating, never a stale HTTP-cache copy), falling back to cache offline
+    e.respondWith(fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
       return res;
     }).catch(() => caches.match(req).then((hit) => hit || caches.match('index.html'))));

@@ -483,6 +483,7 @@
   });
 
   route();
+  PT.booted = true;
 
   // Warm up the PDF engine in the background so tools open instantly.
   const warm = () => PT.need('pdflib', 'pdfjs').catch(() => {});
