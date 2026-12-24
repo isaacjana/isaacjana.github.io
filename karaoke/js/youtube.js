@@ -13,7 +13,7 @@ async function api(path, params) {
 
 const toSong = (v) => ({
     videoId: v.id, title: tidyTitle(v.snippet.title), artist: v.snippet.channelTitle || '',
-    dur: parseDuration(v.contentDetails?.duration), embeddable: v.status?.embeddable !== false,
+    dur: parseDuration(v.contentDetails?.duration), embeddable: v.status?.embeddable !== false, checked: true,
 });
 
 // Up to 50 ids per call. Map of id -> song, or null when the API is unavailable.
@@ -28,23 +28,30 @@ export async function lookupMany(ids) {
     } catch (e) { console.warn(e); return null; }
 }
 
+export const BLOCKED = 'The owner doesn’t allow this video to play outside YouTube.';
+export const MISSING = 'That video doesn’t exist or is private.';
+
+// YouTube's public oEmbed answers 401 when the owner has switched off playing on other sites.
+// No key, no quota. { ok, title, artist } | { error } | {} when it can't be reached.
+export async function check(videoId) {
+    try {
+        const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/watch?v=' + videoId)}`, { signal: AbortSignal.timeout(4000) });
+        if (r.status === 401 || r.status === 403) return { error: BLOCKED };
+        if (r.status === 400 || r.status === 404) return { error: MISSING };
+        if (!r.ok) return {};
+        const d = await r.json();
+        return { ok: true, title: tidyTitle(d.title), artist: d.author_name || '' };
+    } catch (e) { console.warn(e); return {}; }
+}
+
 // { song } | { error } for one pasted link
 export async function lookup(videoId) {
-    const found = await lookupMany([videoId]);
-    if (found) {
-        const song = found.get(videoId);
-        if (!song) return { error: 'That video doesn’t exist or is private.' };
-        if (!song.embeddable) return { error: 'The owner doesn’t allow this video to play outside YouTube. Try another version.' };
-        return { song };
-    }
-    // API unavailable: titles are still public through noembed
-    try {
-        const r = await fetch(`https://noembed.com/embed?url=${encodeURIComponent('https://www.youtube.com/watch?v=' + videoId)}`, { signal: AbortSignal.timeout(6000) });
-        const d = await r.json();
-        if (d.title) return { song: { videoId, title: tidyTitle(d.title), artist: d.author_name || '', dur: 0 } };
-        if (d.error) return { error: 'That video doesn’t exist or is private.' };
-    } catch (e) { console.warn(e); }
-    return { song: { videoId, title: 'YouTube song', artist: '', dur: 0 } };
+    const [found, c] = await Promise.all([lookupMany([videoId]), check(videoId)]);
+    const v = found?.get(videoId);
+    if (c.error) return { error: c.error, title: v?.title };
+    if (found && !v && !c.ok) return { error: MISSING };
+    if (v && !v.embeddable) return { error: BLOCKED, title: v.title };
+    return { song: { videoId, title: v?.title || c.title || 'YouTube song', artist: v?.artist || c.artist || '', dur: v?.dur || 0, checked: !!(v || c.ok) } };
 }
 
 export const karaokeTerm = (t) => (/karaoke|minus one|instrumental|lirik|lyrics/i.test(t) ? t : `${t} karaoke`);

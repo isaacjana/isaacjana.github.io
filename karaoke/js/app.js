@@ -2,7 +2,7 @@ import {
     extractID, newCode, cleanCode, uid, orderQueue, waits, waitLabel, position, clock,
     searchSongs, parseImport, singerKey,
 } from './logic.js';
-import { lookup, lookupMany, searchYouTube, karaokeTerm } from './youtube.js';
+import { check, lookup, lookupMany, searchYouTube, karaokeTerm } from './youtube.js';
 import { cloudRoom, soloRoom, NEW_SESSION } from './store.js';
 import { createStage } from './stage.js';
 import { $, el, toast, float, syncList } from './ui.js';
@@ -136,7 +136,7 @@ function enter(r, m) {
     $('#m-admin').hidden = isAdmin || !me || me.email !== OWNER_EMAIL;
     $('#m-leave').textContent = m === 'phone' ? 'Leave the party' : m === 'solo' ? 'Close' : 'Close this screen';
     $('#menu-title').textContent = m === 'solo' ? 'Settings' : 'Party settings';
-    if (m !== 'phone') stage = createStage({ room: r, hostId: tabId, onTakenOver: takenOver, onOrder: () => render() });
+    if (m !== 'phone') stage = createStage({ room: r, hostId: tabId, onTakenOver: takenOver, onOrder: () => render(), onSkipped: skipped });
 
     unwatch = r.watch({
         onSession(s) {
@@ -246,12 +246,25 @@ function removeSong(s) {
     toast('Removed', { action: 'Undo', onAction: () => room.restore(s).catch(oops('Couldn’t put it back.')) });
 }
 
+// A song YouTube refused to play: say why, and offer a way to still sing it
+function skipped(n) {
+    if (n.blocked) markBad(n.videoId);
+    const why = n.code === 100 ? 'is no longer on YouTube' : n.blocked ? 'is blocked from playing outside YouTube' : `didn’t play (YouTube error ${n.code})`;
+    toast(`“${n.title}” ${why}, so it was skipped.`, { error: true, action: 'Find another', onAction: () => findAnother(n.title) });
+}
+function findAnother(title) {
+    $('#q').value = title;
+    $('#search-form').scrollIntoView({ block: 'center' });
+    searchOnline(title);
+}
+
 // ---------- phone: things that happen on the TV ----------
 let ratedSong = null, seenNotice = null, seenFinal = null;
 function phoneEvents(prev, first) {
     if (S.notice?.id !== seenNotice) {
         seenNotice = S.notice?.id;
-        if (!first && S.notice && S.notice.to === me?.uid) toast(S.notice.text, { error: true });
+        if (S.notice?.blocked) markBad(S.notice.videoId);
+        if (!first && S.notice?.title && S.notice.to === me?.uid) skipped(S.notice);
     }
     const top = S.scores?.reduce((a, b) => (b.at > (a?.at || 0) ? b : a), null);
     if (top?.at !== seenFinal) { seenFinal = top?.at; if (!first && top) toast(`${top.name} scored ${top.score.toFixed(1)}`); }
@@ -329,11 +342,27 @@ function library(force) {
     return libPromise;
 }
 
+// Videos known not to play here, so they aren't offered again for a month
+const isBad = (id) => Date.now() - (saved.get('bad', {})[id] || 0) < 30 * 86400e3;
+function markBad(id) {
+    const recent = Object.entries(saved.get('bad', {})).sort((a, b) => b[1] - a[1]).slice(0, 199);
+    saved.set('bad', { ...Object.fromEntries(recent), [id]: Date.now() });
+}
+
 async function addSong(s) {
     const name = $('#singer').value.trim();
     if (!room.solo && !name) { $('#singer').focus(); toast('Add a name first, so the TV can call you up.', { error: true }); return false; }
     const item = { name: s.title.slice(0, 200), videoId: s.videoId, dur: s.dur || 0, userName: room.solo ? '' : name, userId: me?.uid || '' };
     if (view().order.some((q) => q.videoId === s.videoId && singerKey(q) === singerKey(item))) { toast('You already have that one in the queue.'); return false; }
+    // Library and earlier songs may have been blocked since, so ask YouTube before queueing
+    if (!s.checked) {
+        const { error } = await check(s.videoId);
+        if (error) {
+            markBad(s.videoId);
+            toast(error, { error: true, action: 'Find another', onAction: () => findAnother(s.title) });
+            return false;
+        }
+    }
     // Shows up straight away; the write finishes in the background
     room.add(item).catch(oops('Couldn’t add that song.'));
     const mine = saved.get('mine', []).filter((m) => m.videoId !== s.videoId);
@@ -360,17 +389,18 @@ function show(...nodes) {
 }
 function clearSearch() { searchSeq++; $('#q').value = ''; $('#q').blur(); show(); }
 
+const sung = () => saved.get('mine', []).filter((s) => !isBad(s.videoId));
 function localHits(term) {
-    const mine = searchSongs(saved.get('mine', []), term, 4);
+    const mine = searchSongs(sung(), term, 4);
     const have = new Set(mine.map((s) => s.videoId));
-    return [group('You’ve sung', mine), group('In the library', searchSongs(LIB || [], term).filter((s) => !have.has(s.videoId)))];
+    return [group('You’ve sung', mine), group('In the library', searchSongs((LIB || []).filter((s) => !have.has(s.videoId) && !isBad(s.videoId)), term))];
 }
 
 function onType() {
     const text = $('#q').value.trim();
     const seq = ++searchSeq;
     if (!text) {
-        const mine = saved.get('mine', []).slice(0, 8);
+        const mine = sung().slice(0, 8);
         return document.activeElement === $('#q') && mine.length ? show(group('You’ve sung', mine), backButton()) : show();
     }
     if (extractID(text)) return addLink(extractID(text), seq);
@@ -380,9 +410,10 @@ const backButton = () => el('button', { class: 'quiet', type: 'button', onclick:
 
 async function addLink(id, seq) {
     show(el('p', { class: 'small' }, 'Checking that video…'));
-    const { song, error } = await lookup(id);
+    const { song, error, title } = await lookup(id);
     if (seq !== searchSeq) return;
-    show(error ? el('p', { role: 'alert' }, error) : group('Add this song', [song]), backButton());
+    if (song) return show(group('Add this song', [song]), backButton());
+    show(el('p', { role: 'alert' }, error), title && el('button', { class: 'btn', type: 'button', onclick: () => findAnother(title) }, 'Find another version'), backButton());
 }
 
 async function searchOnline(text) {
@@ -391,7 +422,8 @@ async function searchOnline(text) {
     show(...local, el('p', { class: 'small', role: 'status' }, 'Searching YouTube…'));
     const found = await searchYouTube(text);
     if (seq !== searchSeq) return;
-    if (found?.length) return show(...local, group('On YouTube', found), backButton());
+    const playable = found?.filter((s) => !isBad(s.videoId));
+    if (playable?.length) return show(...local, group('On YouTube', playable), backButton());
     show(...local, el('div', {},
         el('p', {}, found ? 'YouTube has nothing for that. Try fewer words.' : 'Search isn’t available here right now. Find the song on YouTube, copy its link, then paste it above.'),
         el('br'),
@@ -424,8 +456,14 @@ const CROWD_PLEASERS = [
 ].map(([videoId, title, artist]) => ({ videoId, title, artist, dur: 0 }));
 $('#btn-lucky').addEventListener('click', async () => {
     const lib = await library();
-    const from = lib.length ? lib : CROWD_PLEASERS;
-    addSong(from[Math.floor(Math.random() * from.length)]);
+    const from = (lib.length ? lib : CROWD_PLEASERS).filter((s) => !isBad(s.videoId));
+    for (let i = 0; i < 6 && from.length; i++) {
+        const [s] = from.splice(Math.floor(Math.random() * from.length), 1);
+        const { error } = await check(s.videoId);
+        if (!error) return addSong({ ...s, checked: true });
+        markBad(s.videoId);
+    }
+    toast('Couldn’t find one that plays. Try searching instead.', { error: true });
 });
 
 // ---------- settings ----------
@@ -466,12 +504,14 @@ $('#m-admin').addEventListener('click', async () => {
 });
 
 // ---------- library (admins) ----------
+let broken = null;   // videoId -> reason, after a check
 function drawLibrary() {
     const term = $('#lib-q').value.trim(), all = LIB || [];
-    const list = term ? searchSongs(all, term, 200) : [...all].sort((a, b) => a.title.localeCompare(b.title)).slice(0, 200);
+    const pool = broken?.size ? all.filter((s) => broken.has(s.videoId)) : all;
+    const list = term ? searchSongs(pool, term, 200) : [...pool].sort((a, b) => a.title.localeCompare(b.title)).slice(0, 200);
     $('#lib-count').textContent = `${all.length} ${all.length === 1 ? 'song' : 'songs'}${list.length < all.length ? `, showing ${list.length}` : ''}`;
     $('#lib-list').replaceChildren(...list.map((s) => el('li', {},
-        el('div', { class: 'song' }, el('b', {}, s.title), el('p', { class: 'small' }, s.artist)),
+        el('div', { class: 'song' }, el('b', {}, s.title), el('p', { class: 'small' }, broken?.get(s.videoId) || s.artist)),
         el('button', { class: 'ico', type: 'button', 'data-icon': 'close', 'aria-label': `Delete ${s.title}`, onclick: () => deleteFromLibrary(s) }))));
 }
 const songDoc = (s) => ({ title: s.title, artist: s.artist, videoId: s.videoId, dur: s.dur || 0, searchKey: s.title.toLowerCase() });
@@ -485,6 +525,25 @@ function deleteFromLibrary(s) {
 }
 $('#m-library').addEventListener('click', async () => { $('#menu').close(); $('#library').showModal(); $('#lib-count').textContent = 'Loading…'; await library(true); drawLibrary(); });
 $('#lib-q').addEventListener('input', drawLibrary);
+$('#library').addEventListener('close', () => { broken = null; $('#btn-check').textContent = 'Find songs that won’t play'; });
+$('#btn-check').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    if (broken?.size) { broken = null; btn.textContent = 'Find songs that won’t play'; return drawLibrary(); }
+    const todo = [...(LIB || [])], total = todo.length, bad = new Map();
+    let done = 0, unsure = 0;
+    btn.disabled = true;
+    await Promise.all(Array.from({ length: 6 }, async () => {
+        for (let s; (s = todo.pop());) {
+            const r = await check(s.videoId);
+            if (r.error) { bad.set(s.videoId, r.error); markBad(s.videoId); } else if (!r.ok) unsure++;
+            btn.textContent = `Checked ${++done} of ${total}`;
+        }
+    }));
+    broken = bad; btn.disabled = false;
+    btn.textContent = bad.size ? 'Show all songs' : 'Find songs that won’t play';
+    toast(`${bad.size ? `${bad.size} won’t play here` : 'No blocked songs found'}${unsure ? `. Couldn’t check ${unsure}` : ''}`);
+    drawLibrary();
+});
 $('#btn-import').addEventListener('click', async (e) => {
     const btn = e.currentTarget, box = $('#import');
     if (!box.value.trim()) return box.focus();
@@ -500,8 +559,11 @@ $('#btn-import').addEventListener('click', async (e) => {
         for (const r of rows) {
             let v = info?.get(r.videoId);
             if (info && (!v || !v.embeddable)) { unplayable.push(r); continue; }
-            if (!info && !r.title) v = (await lookup(r.videoId)).song;
-            if (!v && !r.title) { unplayable.push(r); continue; }
+            if (!info) {
+                const c = await check(r.videoId);
+                if (c.error || (!c.title && !r.title)) { unplayable.push(r); continue; }
+                v = c.ok ? c : null;
+            }
             add.push({ title: r.title || v.title, artist: r.artist || v?.artist || '', videoId: r.videoId, dur: v?.dur || 0 });
         }
         const col = fb.collection(fb.db, 'songs');

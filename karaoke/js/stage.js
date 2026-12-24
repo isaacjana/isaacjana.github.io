@@ -8,12 +8,12 @@ const UP_NEXT_SECS = 5;
 const RATING_SECS = 12;
 const REVEAL_SECS = 3;
 
-export function createStage({ room, hostId, onTakenOver, onOrder }) {
+export function createStage({ room, hostId, onTakenOver, onOrder, onSkipped }) {
     let S = null, Q = null;
     let phase = 'lobby';            // lobby | between | playing
     let now = null;
     let between = null;             // { rating, revealed, endsAt, total, song }
-    let player = null, played = false, watchdog = 0;
+    let player = null, played = false, watchdog = 0, retried = null;
     let lastCommand = null, dead = false, volume = null;
     const started = new Set();      // guards against a song coming back before its delete lands
     const seenReactions = {};
@@ -61,11 +61,14 @@ export function createStage({ room, hostId, onTakenOver, onOrder }) {
         drawBar();
     }
 
-    function onError() {
+    // 100: gone or private. 101 and 150: the owner blocks other sites. The rest are player trouble.
+    function onError({ data: code }) {
         if (phase !== 'playing' || !now) return;
-        const text = `“${now.name}” can’t be played here, so it was skipped.`;
-        toast(text, { error: true });
-        save({ notice: { id: uid(), text, to: now.userId || null } });
+        const blocked = [100, 101, 150].includes(code);
+        if (!blocked && retried !== now.id) { retried = now.id; return void load(now, pos()); }
+        const notice = { id: uid(), to: now.userId || null, title: now.name, videoId: now.videoId, blocked, code };
+        save({ notice });
+        onSkipped(notice);
         goBetween({ rating: false });
     }
 

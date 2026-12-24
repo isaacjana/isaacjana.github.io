@@ -213,6 +213,7 @@ body:not([data-mode=phone]) #now-card { display: none; }
     #btn-panel, #btn-restart, #bar-time, #bar-next { display: none; }
     #bar { height: 72px; padding: 0 64px 0 14px; gap: 6px; }
     .corner { right: 12px; bottom: 14px; }
+    #stage[data-view=lobby] ~ #panel .qr.small { display: none; }
     .cover { gap: 10px; padding: 14px 14px 20px; }
     #stage[data-view=lobby] .corner { bottom: 10px; }
 }
