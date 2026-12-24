@@ -20,6 +20,14 @@ export const SAMPLES = {
     malam: make('malam', 'Faris', 'Alya', 'The Courtyard', 'Shah Alam, Selangor', [['Reception', '20:00', '23:00']], 75),
     lights: make('lights', 'Daniel', 'Grace', 'Chapel on the Hill', 'Miri, Sarawak', [['Church service', '15:00', '16:30'], ['Dinner', '18:30', '22:00']], 110),
     kota: make('kota', 'Ryan', 'Jo', 'Warehouse 9', 'George Town, Penang', [['Party', '17:00', '23:00']], 60, { dress: 'Wear something you can dance in.' }),
+    foto: make('foto', 'Adam', 'Zara', 'The Glasshouse', 'Kuching, Sarawak', [['Reception', '19:00', '23:00']], 82),
+    raya: make('raya', 'Irfan', 'Balqis', 'Laman Raya', 'Johor Bahru, Johor', [['Akad nikah', '10:00', '11:00'], ['Reception', '12:00', '16:00']], 128, { lang: 'ms', dress: 'Merah jambu atau merah.', notes: 'Surau tersedia di sebelah dewan.' }),
+    pantai: make('pantai', 'Marcus', 'Elena', 'Damai Shore', 'Santubong, Sarawak', [['Ceremony', '17:00', '18:00'], ['Dinner', '19:00', '23:00']], 150, { dress: 'Light linen. Leave the heels at home, we’ll be on sand.' }),
+    nyonya: make('nyonya', 'Ken', 'Su Lin', 'Rumah Kapitan', 'Malacca', [['Tea ceremony', '10:00', '12:00'], ['Dinner', '19:00', '22:30']], 116),
+    rimba: make('rimba', 'Awang', 'Dayang', 'Canopy House', 'Mulu, Sarawak', [['Ceremony', '16:00', '17:30'], ['Dinner', '19:00', '22:00']], 134),
+    klasik: make('klasik', 'James', 'Felicia', 'St Mary’s Church', 'Kota Kinabalu, Sabah', [['Church service', '10:00', '11:30'], ['Lunch', '12:30', '15:30']], 92),
+    batik: make('batik', 'Haziq', 'Aisyah', 'Dewan Pantai', 'Kota Bharu, Kelantan', [['Reception', '11:00', '16:00']], 100, { lang: 'ms', dress: 'Batik, sudah tentu.', notes: 'Tempat letak kereta percuma di pintu utama.' }),
+    kolam: make('kolam', 'Vikram', 'Divya', 'Sri Mandapam', 'Klang, Selangor', [['Muhurtham', '08:00', '10:30'], ['Reception', '19:00', '22:30']], 146),
 };
 
 const GUESTS = [

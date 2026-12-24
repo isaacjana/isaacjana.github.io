@@ -2,7 +2,8 @@
 import { BRAND } from './config.js';
 import { esc, planAllows, longDate, shortDate, niceTime, daysUntil, calendarEntry, mapLinks, safeUrl, waLink, waPhone, coupleNames, inviteUrl, normalise, isoOf } from './model.js';
 import { LANGS, LANG_SHORT, tr } from './i18n.js';
-import { coverHTML, themeKey } from './themes.js';
+import { coverHTML, themeKey, initials } from './themes.js';
+import { envelope, burst, watchCovers, REDUCED } from './fx.js';
 import { SAMPLES } from './sample.js';
 import { icon } from './icons.js';
 
@@ -12,7 +13,7 @@ const sampleName = SAMPLES[q.get('sample')] ? q.get('sample') : '';
 const PREVIEW = q.has('preview');
 const $ = (s, el = document) => el.querySelector(s);
 
-let store, ev, media = {}, invite = null, reply = null, replyId = null, lang = 'en', t = tr('en'), editing = false;
+let store, ev, media = {}, invite = null, reply = null, replyId = null, lang = 'en', t = tr('en'), editing = false, played = '', sealed = false, eye;
 let form = { attendance: '', guests: 1, foods: [], dietary: '', message: '', name: '' };
 
 const saved = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
@@ -107,24 +108,40 @@ function gallery() {
 function render() {
     document.title = `${coupleNames(ev)}: ${t('opening')}`;
     document.body.className = `t-${themeKey(ev)}`;
+    // The full entrance plays once per design. Redrawing, say for another language, keeps it calm.
+    const motion = sealed ? 'waiting' : played === themeKey(ev) ? 'play settled' : 'play';
+    if (!sealed) played = themeKey(ev);
     const reg = safeUrl(ev.registry);
     const place = ev.sessions.find((s) => s.venue || s.map);
-    const foot = `<p class="toggo">${esc(countdown())}</p><button class="btn" data-do="enter">${esc(t('open'))}</button>`;
+    const foot = `<p class="toggo">${esc(countdown())}</p><button class="btn" data-do="enter">${esc(t('details'))}</button>`;
     app.innerHTML = `
         ${sampleName ? `<div class="banner">Sample card. <a href="studio.html?demo" target="_top">Make yours free</a></div>` : ''}
         <main class="page ${sampleName ? 'has-banner' : ''}"><div class="stage"><div class="langs"><label class="sr" for="lang">Language</label><select id="lang">${Object.entries(LANGS).map(([k, v]) => `<option value="${k}" aria-label="${v}" ${k === lang ? 'selected' : ''}>${LANG_SHORT[k]}</option>`).join('')}</select></div>
-        ${coverHTML(ev, { lang, dear: invite ? t('dear', { name: invite.name }) : '', foot })}</div>
+        ${coverHTML(ev, { lang, motion, photo: media.cover, dear: invite ? t('dear', { name: invite.name }) : '', foot })}</div>
         <div class="content" id="details">
             ${ev.hosts || ev.quote ? `<section class="lead">${ev.hosts ? `<p class="hosts">${esc(ev.hosts)}</p>` : ''}${ev.quote ? `<p class="quote">${esc(ev.quote)}</p>` : ''}</section>` : ''}
-            ${media.cover ? `<img class="photo-main" src="${esc(media.cover)}" alt="${esc(coupleNames(ev))}">` : ''}
+            ${media.cover && themeKey(ev) !== 'foto' ? `<img class="photo-main" src="${esc(media.cover)}" alt="${esc(coupleNames(ev))}">` : ''}
             ${sessions()}${rsvp()}${textSection(t('dress'), ev.dress)}${textSection(t('notes'), ev.notes)}${gallery()}
             ${reg ? `<section><h2>${esc(t('registry'))}</h2><a class="btn line" href="${esc(reg)}" target="_blank" rel="noopener">${esc(t('viewRegistry'))}</a></section>` : ''}
             ${gift()}${contacts()}
             ${planAllows(ev, 'card') ? '' : `<p class="credit"><a href="./" target="_blank" rel="noopener">${esc(t('madeWith', { brand: BRAND }))}</a></p>`}
         </div></main>
         <nav class="dock off" id="dock">${place ? `<a href="${esc(mapLinks(place).google)}" target="_blank" rel="noopener">${icon.pin}${esc(t('map'))}</a>` : ''}<button data-do="to-cal">${icon.cal}${esc(t('calendar'))}</button>${reply && !editing ? '' : `<button class="main" data-do="to-rsvp">${esc(t('reply'))}</button>`}</nav>`;
+    eye?.disconnect(); eye = watchCovers($('.stage'));
     drawPass();
     watchDock();
+}
+// A sealed envelope first. Once opened on this phone it stays open.
+function seal(remember) {
+    const open = () => {
+        sealed = false; played = themeKey(ev);
+        const c = $('.stage .cover'); c.classList.remove('waiting', 'settled'); c.classList.add('play');
+        if (remember) saved.set(remember, '1');
+    };
+    envelope({
+        key: themeKey(ev), initials: initials(ev), dear: invite ? t('dear', { name: invite.name }) : '', invited: t('opening'), label: t('open'),
+        card: coverHTML(ev, { lang, tag: 'p', photo: media.cover }), reveal: open,
+    });
 }
 async function drawPass() {
     const box = $('#pass');
@@ -187,6 +204,7 @@ async function send() {
         reply = data; editing = false;
         redrawRsvp(true);
         $('#dock .main')?.remove();
+        if (yes) setTimeout(() => burst($('#rsvp .done'), themeKey(ev)), 350);
     } catch (e) {
         console.error(e);
         btn.disabled = false; btn.textContent = t(reply ? 'update' : 'send');
@@ -237,13 +255,14 @@ async function start() {
             if (e.origin !== location.origin || e.source !== parent || !e.data?.event) return;
             const y = scrollY;
             ev = normalise(e.data.event); media = e.data.media || {}; setLang(ev.lang);
+            sealed = !!e.data.open && !REDUCED;
             render();
-            scrollTo({ top: y, behavior: 'instant' });
+            if (sealed) { scrollTo(0, 0); seal(); } else scrollTo({ top: y, behavior: 'instant' });
         });
         parent.postMessage({ ready: true }, location.origin);
         return;
     }
-    if (sampleName) { ev = normalise(SAMPLES[sampleName]); setLang(ev.lang); render(); return; }
+    if (sampleName) { ev = normalise(SAMPLES[sampleName]); setLang(ev.lang); sealed = !REDUCED; render(); if (sealed) seal(); return; }
     const slug = q.get('e');
     setLang(guess || 'en');
     if (!slug) { say('notFound'); return; }
@@ -262,7 +281,10 @@ async function start() {
         // A pass from the group link carries the reply's id, not an invitation's.
         if (gid && !invite && !reply) replyId = null;
         if (invite) form.guests = Math.max(1, invite.max || 1);
+        const key = `opened-${ev.id}`;
+        sealed = !REDUCED && ev.envelope !== false && !reply && !saved.get(key);
         render();
+        if (sealed) seal(key);
     } catch (err) {
         console.error(err);
         say(err.code === 'permission-denied' ? 'notFound' : 'offline');

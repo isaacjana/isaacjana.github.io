@@ -1,7 +1,7 @@
 // The studio: sign in, list weddings, and the frame around each wedding's pages.
 import { BRAND, PLANS } from './config.js';
 import { esc, coupleNames, shortDate, daysUntil, planOf, planAllows, tally, joinParties, inviteUrl, isoOf } from './model.js';
-import { coverHTML, THEMES } from './themes.js';
+import { coverHTML, THEMES, KINDS } from './themes.js';
 import * as store from './store.js';
 import { icon } from './icons.js';
 import { $, $$, toast, sheet, closeSheet, confirmSheet, copy, busy, qrSheet } from './ui.js';
@@ -28,7 +28,7 @@ export function fail(err) {
 const demoBar = () => (store.DEMO ? '<div class="demo-bar">Demo, saved in this browser. <a href="studio.html">Make yours</a></div>' : '');
 function frame({ title, back, body, tabs = '' }) {
     app.innerHTML = `${demoBar()}<header class="top"><div class="in">${back ? `<a class="round" href="${back}" aria-label="All weddings">${icon.back}</a>` : ''}<a class="title" href="${tabs ? link('home') : '#/'}">${esc(title)}</a>
-        ${store.isAdmin(S.user) && !tabs ? '<a class="btn small quiet" href="#/business">Business</a>' : ''}<button class="round" data-act="account" aria-label="Account and settings">${icon.gear}</button></div></header>
+        ${tabs && S.page === 'card' ? `<button class="btn small peek" data-act="peek">${icon.eye}Preview</button>` : ''}${store.isAdmin(S.user) && !tabs ? '<a class="btn small quiet" href="#/business">Business</a>' : ''}<button class="round" data-act="account" aria-label="Account and settings">${icon.gear}</button></div></header>
         <main class="frame ${tabs ? 'has-tabs' : ''}" id="view">${body}</main>${tabs}`;
 }
 
@@ -54,10 +54,14 @@ function wizard() {
         2: `<h1>When and where?</h1><label class="field"><span>Date</span><input type="date" name="isoDate" value="${esc(draft.isoDate)}" min="${isoOf(new Date())}"></label><label class="field"><span>Venue</span><input name="venue" maxlength="100" value="${esc(draft.venue)}" placeholder="Dewan Seri Kenanga"></label><p class="hint">Not sure yet? Leave these empty and add them later.</p>`,
         3: `<h1>Pick a design</h1><p class="soft">You can change it at any time.</p>${designPicker({ ...draft, sessions: [{ venue: draft.venue }] })}`,
     }[s];
-    frame({ title: 'New wedding', back: '#/', body: `<form class="narrow stack" id="wiz" style="gap:20px">${steps}${body}<div class="between"><button type="button" class="btn quiet" data-act="wiz-back" ${s === 1 ? 'hidden' : ''}>Back</button><button class="btn big" style="margin-left:auto">${s === 3 ? 'Make my card' : 'Next'}</button></div></form>` });
+    frame({ title: 'New wedding', back: '#/', body: `<form class="${s === 3 ? '' : 'narrow '}stack" id="wiz" style="gap:20px">${steps}${body}<div class="between wizbar"><button type="button" class="btn quiet" data-act="wiz-back" ${s === 1 ? 'hidden' : ''}>Back</button><button class="btn big" style="margin-left:auto">${s === 3 ? 'Make my card' : 'Next'}</button></div></form>` });
+    if (s === 3) centreDesign(app);
     if (matchMedia('(min-width: 900px)').matches) $('#wiz input')?.focus();
 }
-export const designPicker = (ev) => `<div class="designs" role="radiogroup" aria-label="Card design">${Object.entries(THEMES).map(([k, t]) => `<button type="button" class="design" role="radio" aria-checked="${ev.theme === k}" data-design="${k}" title="${esc(t.note)}"><span class="thumb">${coverHTML({ ...ev, theme: k }, { tag: 'p' })}</span>${esc(t.name)}</button>`).join('')}</div>`;
+export const designPicker = (ev, photo = '') => `<div class="picker"><div class="chips kinds" role="group" aria-label="Kind of design">${Object.entries(KINDS).map(([k, l]) => `<button type="button" data-kind="${k}" aria-pressed="${k === 'all'}">${l}</button>`).join('')}</div>
+    <div class="designs" role="radiogroup" aria-label="Card design">${Object.entries(THEMES).map(([k, t]) => `<button type="button" class="design" role="radio" aria-checked="${ev.theme === k}" data-design="${k}" data-of="${t.kind}"><span class="thumb">${coverHTML({ ...ev, theme: k }, { tag: 'p', photo })}<i class="tick">${icon.check}</i></span><b>${esc(t.name)}</b><small>${esc(t.note)}</small></button>`).join('')}</div></div>`;
+// Brings the chosen design into view when the row scrolls sideways.
+export const centreDesign = (root) => { const d = $('[data-design][aria-checked="true"]', root), row = d?.parentElement; if (row) row.scrollLeft = d.offsetLeft - row.offsetLeft - (row.clientWidth - d.offsetWidth) / 2; };
 
 // ---- One wedding: home ----
 function nextStep(ev, t) {
@@ -85,7 +89,7 @@ function home() {
     $('#view').innerHTML = `<div class="stack" style="gap:28px"><div><h1>${esc(coupleNames(ev))}</h1><p class="soft">${esc([shortDate(ev.isoDate), n > 1 ? `${n} days to go` : n === 1 ? 'tomorrow' : n === 0 ? 'today' : ''].filter(Boolean).join(', ') || 'No date yet')}</p></div>
     ${nextStep(ev, t)}
     <div class="cols"><div class="stack" style="gap:28px">
-        <section class="stack"><div class="nums"><a class="num yes" href="${link('guests')}" data-filter="yes"><b>${t.heads}</b><span>people coming</span></a><a class="num" href="${link('guests')}" data-filter="no"><b>${t.no}</b><span>can’t come</span></a><a class="num" href="${link('guests')}" data-filter="waiting"><b>${t.waiting}</b><span>yet to reply</span></a></div>
+        <section class="stack"><div class="nums"><a class="num yes" href="${link('guests')}" data-filter="yes"><b>${t.heads}</b><span>coming</span></a><a class="num" href="${link('guests')}" data-filter="no"><b>${t.no}</b><span>can’t come</span></a><a class="num" href="${link('guests')}" data-filter="waiting"><b>${t.waiting}</b><span>no reply</span></a></div>
         ${t.parties ? `<div><div class="meter" role="img" aria-label="${t.replied} of ${t.parties} replied"><i class="y" style="width:${t.yes * share}%"></i><i class="n" style="width:${t.no * share}%"></i></div><p class="hint" style="margin-top:8px">${t.replied} of ${t.parties} invitations answered</p></div>` : ''}</section>
         ${notes.length ? `<section class="stack"><h2>Messages for you</h2>${notes.slice(0, 5).map((p) => `<div class="say"><p>${esc(p.reply.message)}</p><b>${esc(p.name)}</b></div>`).join('')}${notes.length > 5 ? '<button class="btn quiet small" data-act="all-notes" style="justify-self:start">See all messages</button>' : ''}</section>` : ''}
         ${Object.keys(food).length ? `<section class="stack"><h2>Food needs</h2><ul class="list">${Object.entries(food).sort((a, b) => b[1] - a[1]).map(([f, c]) => `<li class="between" style="padding:12px 0"><span>${esc(f)}</span><b>${c} ${c === 1 ? 'reply' : 'replies'}</b></li>`).join('')}</ul></section>` : ''}
@@ -174,7 +178,15 @@ app.addEventListener('submit', async (e) => {
 });
 document.addEventListener('click', async (e) => {
     const design = e.target.closest('#wiz [data-design]');
-    if (design) { draft.theme = design.dataset.design; $$('#wiz [data-design]').forEach((x) => x.setAttribute('aria-checked', x === design)); return; }
+    if (design) { draft.theme = design.dataset.design; $$('#wiz [data-design]').forEach((x) => { x.setAttribute('aria-checked', x === design); $('.cover', x).classList.toggle('play', x === design); }); return; }
+    const kind = e.target.closest('[data-kind]');
+    if (kind) {
+        const box = kind.closest('.picker');
+        $$('[data-kind]', box).forEach((x) => x.setAttribute('aria-pressed', x === kind));
+        $$('[data-of]', box).forEach((x) => { x.hidden = kind.dataset.kind !== 'all' && x.dataset.of !== kind.dataset.kind; });
+        $('.designs', box).scrollLeft = 0;
+        return;
+    }
     const f = e.target.closest('[data-filter]');
     if (f && f.closest('.nums')) guests.setFilter(f.dataset.filter);
     const b = e.target.closest('[data-act]');
@@ -198,6 +210,7 @@ document.addEventListener('click', async (e) => {
             $('#pl-copy', el).onclick = () => copy(url);
         }); break;
         case 'account': accountSheet(); break;
+        case 'peek': card.peek(); break;
         case 'unpublish': closeSheet(); if (await confirmSheet('Take your card offline?', 'Guests who open their link will see that it isn’t available.', 'Take offline')) await busy(null, async () => { await store.saveEvent(ev, { published: false }); toast('Your card is offline'); }); break;
         case 'delete': if (await confirmSheet('Delete this wedding?', `This removes the card, ${S.parties.length} guests and every reply. It can’t be undone. Export your guest list first if you may need it.`, 'Delete wedding')) await busy(null, async () => { const gone = S.ev; stop(); S.id = ''; await store.deleteEvent(gone); toast('Wedding deleted'); go('#/'); }); break;
         case 'reset-demo': (await import('./driver-local.js')).resetDemo(); closeSheet(); toast('Demo reset'); break;
@@ -214,6 +227,8 @@ function accountSheet() {
 
 window.addEventListener('hashchange', route);
 let offMine;
+// A shared wedding can arrive a moment after the empty form is shown. Swap it in unless someone is typing.
+const untouched = () => draft.step === 1 && !$$('#wiz input').some((x) => x.value);
 store.onUser((u) => {
     offMine?.(); stop(); S.id = ''; S.user = u; S.mine = null;
     if (!u) { signedOut(); return; }
@@ -221,7 +236,7 @@ store.onUser((u) => {
     offMine = store.watchMine(u, (list) => {
         S.mine = list;
         const h = location.hash;
-        if (first || h === '' || h === '#/') { if (first || !$('#wiz')) { first = false; if (store.DEMO && !h) { go('#/w/demo/home'); return; } if (!S.id) route(); } }
+        if (first || h === '' || h === '#/') { if (first || !$('#wiz') || (list.length && untouched())) { first = false; if (store.DEMO && !h) { go('#/w/demo/home'); return; } if (!S.id) route(); } }
     }, (err) => { if (!S.id) fail(err); });
     if (location.hash.startsWith('#/w/') || location.hash.startsWith('#/join')) route();
     if (store.isAdmin(u)) plan.adminStart(u);

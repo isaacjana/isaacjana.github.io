@@ -32,6 +32,12 @@ export const closeSheet = () => { if (box.open) { box.close(); tidy(); } };
 box.addEventListener('close', tidy);
 box.addEventListener('click', (e) => { if (e.target === box || e.target.closest('[data-shut]')) closeSheet(); });
 
+// On a phone, pulling the top of a sheet down closes it.
+let from = null;
+box.addEventListener('touchstart', (e) => { from = e.target.closest('.head') && !e.target.closest('button') && innerWidth < 640 ? e.touches[0].clientY : null; }, { passive: true });
+box.addEventListener('touchmove', (e) => { if (from !== null) box.style.transform = `translateY(${Math.max(0, e.touches[0].clientY - from)}px)`; }, { passive: true });
+box.addEventListener('touchend', (e) => { if (from === null) return; const far = e.changedTouches[0].clientY - from > 90; from = null; box.style.transform = ''; if (far) closeSheet(); });
+
 export const confirmSheet = (title, text, yes) => new Promise((done) => {
     let answer = false;
     const el = sheet(title, `<p>${esc(text)}</p><div class="row"><button class="btn" id="cf-yes">${esc(yes)}</button><button class="btn quiet" data-shut>Cancel</button></div>`, { onClose: () => done(answer) });

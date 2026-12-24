@@ -1,14 +1,14 @@
 // The card editor. Every change saves by itself and shows in the live preview.
 import { esc, coupleNames, planAllows, slugify, inviteUrl, shortDate, safeUrl } from './model.js';
-import { THEMES } from './themes.js';
+import { THEMES, coverHTML } from './themes.js';
 import { LANGS } from './i18n.js';
 import { PLANS } from './config.js';
 import * as store from './store.js';
 import { icon } from './icons.js';
 import { $, $$, toast, busy, shrink } from './ui.js';
-import { S, designPicker } from './studio.js';
+import { S, designPicker, centreDesign } from './studio.js';
 
-let root, ev, pending = {}, timer, frames = [];
+let opening = false, photoKey, root, ev, pending = {}, timer, frames = [];
 const lock = (need, what) => `<div class="part"><p>${esc(what)}</p><div><button class="btn quiet small" type="button" data-act="upgrade" data-plan="${need}" style="background:#fff">${icon.lock}Included in ${esc(PLANS[need].name)}</button></div></div>`;
 const input = (key, label, extra = '', hint = '') => `<label class="field"><span>${label}</span><input data-k="${key}" value="${esc(ev[key])}" ${extra}>${hint ? `<small>${hint}</small>` : ''}</label>`;
 const area = (key, label, ph, max = 600) => `<label class="field"><span>${label}</span><textarea data-k="${key}" maxlength="${max}" placeholder="${esc(ph)}">${esc(ev[key])}</textarea></label>`;
@@ -23,7 +23,7 @@ const sums = {
     contacts: () => ev.contacts.map((c) => c.name).filter(Boolean).join(', ') || 'Who guests can ask',
     link: () => `${LANGS[ev.lang]}, …?e=${ev.slug}`,
 };
-const group = (key, title, body, open) => `<details class="group" data-g="${key}" ${open ? 'open' : ''}><summary><div><b>${title}</b><span>${esc(sums[key]())}</span></div>${icon.next}</summary><div class="in">${body}</div></details>`;
+const group = (key, title, body, open) => `<details class="group" name="card" data-g="${key}" ${open ? 'open' : ''}><summary><div><b>${title}</b><span>${esc(sums[key]())}</span></div>${icon.next}</summary><div class="in">${body}</div></details>`;
 
 const sessionPart = (s, i) => `<div class="part" data-s="${i}">
     <div class="between"><h3>Part ${i + 1}</h3>${ev.sessions.length > 1 ? `<button type="button" class="round" data-do="drop-session" data-i="${i}" aria-label="Remove part ${i + 1}">${icon.x}</button>` : ''}</div>
@@ -37,7 +37,8 @@ const contactPart = (c, i) => `<div class="part" data-c="${i}"><div class="betwe
 const shot = (key, label, one) => `<label class="shot ${one ? 'one' : ''}">${S.media[key] ? `<img src="${esc(S.media[key])}" alt=""><button type="button" class="round gone" data-do="drop-photo" data-key="${key}" aria-label="Remove photo">${icon.x}</button>` : `<span>${icon.image}<br>${label}</span>`}<input type="file" accept="image/*" data-photo="${key}" aria-label="${label}"></label>`;
 
 const parts = {
-    design: () => designPicker(ev),
+    design: () => `${designPicker(ev, S.media.cover)}<p class="hint" id="need-photo" ${ev.theme === 'foto' && !S.media.cover ? '' : 'hidden'}>This design uses your main photo. <button type="button" class="btn plain small" data-do="to-photos">Add your photo</button></p>
+        <label class="switch"><span>Open with an envelope<br><small class="hint">Guests tap a sealed envelope to reveal your card.</small></span><input type="checkbox" data-b="envelope" ${ev.envelope !== false ? 'checked' : ''}></label><div><button type="button" class="btn quiet" data-do="play">${icon.play}Play the opening</button></div>`,
     names: () => `<div class="two">${input('a', 'Your name', 'maxlength="40"')}${input('b', 'Partner’s name', 'maxlength="40"')}</div>${input('isoDate', 'Wedding date', 'type="date"')}`,
     programme: () => `${ev.sessions.map(sessionPart).join('')}${ev.sessions.length < 6 ? `<div><button type="button" class="btn quiet" data-do="add-session">${icon.plus}Add another part</button></div>` : ''}`,
     photos: () => `<div><span class="label">Main photo</span>${shot('cover', 'Choose a photo', true)}</div>${planAllows(ev, 'day') ? `<div><span class="label">Gallery</span><div class="shots">${[1, 2, 3, 4, 5, 6].map((n) => shot(`g${n}`, 'Add')).join('')}</div></div>` : lock('day', 'Add a gallery of six more photos.')}`,
@@ -52,13 +53,21 @@ const parts = {
 const TITLES = { design: 'Design', names: 'Names and date', programme: 'Programme and venue', photos: 'Photos', words: 'Words', replies: 'Replies', gift: 'Money gift', contacts: 'Contacts', link: 'Language and link' };
 
 export function show(el) {
-    root = el; ev = structuredClone(S.ev); pending = {};
+    root = el; ev = structuredClone(S.ev); pending = {}; photoKey = S.media.cover?.length; drawn = '';
     const need = !ev.sessions[0].venue ? 'programme' : 'design';
-    root.innerHTML = `<div class="editor"><div><div class="between" style="margin-bottom:16px"><h1>Your card</h1><span class="saved" id="saved" role="status"></span></div>${Object.keys(parts).map((k) => group(k, TITLES[k], parts[k](), k === need)).join('')}</div>
-        <div class="live"><iframe src="invite.html?preview" title="Preview of your card"></iframe></div></div><button class="btn peek" type="button" data-do="peek">${icon.eye}Preview</button>`;
+    root.innerHTML = `<div class="editor"><div><div class="cardtop"><button class="thumb" type="button" data-act="peek" id="mini" aria-label="Preview your card"></button><div><h1>Your card</h1><p class="soft" id="mini-t"></p><span class="saved" id="saved" role="status"></span></div></div>${Object.keys(parts).map((k) => group(k, TITLES[k], parts[k](), k === need)).join('')}</div>
+        <div class="live"><iframe src="invite.html?preview" title="Preview of your card"></iframe></div></div>`;
     frames = [$('.live iframe', root)];
+    mini(); centreDesign(root);
+    // Opening a section closes the last one, so bring its heading back to the top.
+    $$('.group', root).forEach((g) => g.addEventListener('toggle', () => {
+        if (!g.open) return;
+        if (g.dataset.g === 'design') centreDesign(root);
+        const top = g.getBoundingClientRect().top;
+        if (top < 60 || top > innerHeight * .6) scrollBy({ top: top - 68, behavior: 'smooth' });
+    }));
 }
-export function leave() { flush(); $('.previewer')?.remove(); frames = []; }
+export function leave() { flush(); $('.previewer')?.close(); frames = []; }
 // Someone else may be editing too: take their changes unless we have unsaved ones.
 export function update() {
     if (Object.keys(pending).length) return;
@@ -66,19 +75,45 @@ export function update() {
     const planChanged = S.ev.plan !== ev.plan;
     if (!typing || planChanged) ev = structuredClone(S.ev);
     if (planChanged) ['photos', 'replies', 'gift'].forEach(redraw);
-    if (!typing) { redraw('photos'); redraw('gift'); }
-    push(); titles();
+    if (!typing) { redraw('photos'); redraw('gift'); if (photoKey !== S.media.cover?.length) { photoKey = S.media.cover?.length; redraw('design'); centreDesign(root); } }
+    push(); titles(); mini();
 }
 const redraw = (key) => { $(`[data-g="${key}"] .in`, root).innerHTML = parts[key](); };
 const titles = () => $$('.group', root).forEach((g) => { $('summary span', g).textContent = sums[g.dataset.g](); });
+// The small card at the top of the page on phones: shows each change as it's made.
+let drawn = '';
+function mini() {
+    const html = coverHTML(ev, { tag: 'p', photo: S.media.cover });
+    const key = JSON.stringify([ev.theme, ev.a, ev.b, ev.isoDate, ev.lang, ev.sessions[0]?.venue, S.media.cover?.length]);
+    if (key === drawn && $('#mini', root).innerHTML) return;
+    drawn = key;
+    $('#mini', root).innerHTML = html;
+    $('#mini-t', root).textContent = THEMES[ev.theme]?.name || '';
+}
+export function peek(open = false) {
+    opening = open;
+    const p = document.createElement('dialog');
+    p.className = 'previewer';
+    p.setAttribute('aria-label', 'Preview of your card');
+    p.innerHTML = `<iframe src="invite.html?preview" title="Preview of your card"></iframe><button class="btn small close">${icon.x}Close</button>`;
+    p.addEventListener('close', () => { p.remove(); frames.length = 1; opening = false; });
+    $('.close', p).onclick = () => p.close();
+    document.body.append(p); frames[1] = $('iframe', p); p.showModal();
+}
 const push = () => frames.forEach((f) => f.contentWindow?.postMessage({ event: ev, media: S.media }, location.origin));
-const hello = (e) => { if (e.origin === location.origin && e.data?.ready) push(); };
+// "Play the opening" shows the envelope in the full preview, once.
+const hello = (e) => {
+    if (e.origin !== location.origin || !e.data?.ready) return;
+    const open = opening && e.source === frames[1]?.contentWindow;
+    e.source.postMessage({ event: ev, media: S.media, open }, location.origin);
+    if (open) opening = false;
+};
 window.addEventListener('message', hello);
 
 function change(patch) {
     Object.assign(ev, patch); Object.assign(pending, structuredClone(patch));
     $('#saved').textContent = 'Saving…';
-    titles();
+    titles(); mini();
     clearTimeout(timer);
     timer = setTimeout(flush, 600);
     clearTimeout(push.t); push.t = setTimeout(push, 150);
@@ -125,10 +160,9 @@ document.addEventListener('change', async (e) => {
     if (done && key === 'gift' && !ev.gift.on) { change({ gift: { ...ev.gift, on: true } }); redraw('gift'); }
 });
 document.addEventListener('click', async (e) => {
-    if (e.target.closest('.previewer .close')) { $('.previewer').remove(); frames.length = 1; return; }
     if (!root?.isConnected || !root.contains(e.target)) return;
     const design = e.target.closest('[data-design]');
-    if (design) { $$('[data-design]', root).forEach((x) => x.setAttribute('aria-checked', x === design)); change({ theme: design.dataset.design }); return; }
+    if (design) { $$('[data-design]', root).forEach((x) => { x.setAttribute('aria-checked', x === design); $('.cover', x).classList.toggle('play', x === design); }); change({ theme: design.dataset.design }); $('#need-photo').hidden = !(ev.theme === 'foto' && !S.media.cover); return; }
     const b = e.target.closest('[data-do]');
     if (!b) return;
     const i = Number(b.dataset.i);
@@ -139,13 +173,9 @@ document.addEventListener('click', async (e) => {
         case 'drop-contact': change({ contacts: ev.contacts.filter((_, n) => n !== i) }); redraw('contacts'); break;
         case 'drop-photo': e.preventDefault(); await busy(b, () => store.setMedia(ev.id, b.dataset.key, null)); break;
         case 'retry': flush(); break;
+        case 'play': peek(true); break;
+        case 'to-photos': $('[data-g=photos]', root).open = true; break;
         case 'slug': await busy(b, async () => { await flush(); ev.slug = await store.changeSlug(ev, $('#slug').value); $('#slug').value = ev.slug; $('#slug-show').textContent = inviteUrl(ev).replace(/^https?:\/\//, ''); titles(); toast('Link changed'); }); break;
-        case 'peek': {
-            const p = document.createElement('div');
-            p.className = 'previewer';
-            p.innerHTML = `<iframe src="invite.html?preview" title="Preview of your card"></iframe><button class="btn small close">${icon.x}Close</button>`;
-            document.body.append(p); frames[1] = $('iframe', p); $('.close', p).focus(); break;
-        }
         default:
     }
 });

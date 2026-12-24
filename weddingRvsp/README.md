@@ -25,7 +25,14 @@ Prices, plan names and the free limit are in `js/config.js`. The free limit of 1
 
 ## Adding a card design
 
-Add an entry to `THEMES` and `ART` in `js/themes.js`, a colour line and cover styles in `css/cards.css`, and a sample couple in `js/sample.js`.
+Add an entry to `THEMES` and `ART` in `js/themes.js`, a colour line and cover styles in `css/cards.css`, and a sample couple in `js/sample.js`. `kind` decides which filter it appears under.
+
+## Animations
+
+- `css/motion.css` holds every card animation. It only moves covers with the class `play`, and does nothing for people whose phone is set to reduce motion.
+- Drawings are marked with small classes so they can move: `bl` opens like a flower, `gr` grows, `dr` is drawn as a line, `sw` sways, `tw` twinkles. Use the `part()` helper in `js/themes.js`.
+- `js/fx.js` has the drifting petals and sparks (one line per design in `FX`), the opening envelope, and the burst when a guest says yes.
+- Couples can turn the envelope off under Card, Design. It is saved as `envelope: false` on the wedding.
 
 ## Running it locally
 

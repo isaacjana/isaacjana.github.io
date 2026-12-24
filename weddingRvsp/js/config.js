@@ -23,7 +23,7 @@ export const PLANS = {
     free: {
         rank: 0, name: 'Free', price: 0, invites: 15,
         pitch: 'Design your card and try it with close family.',
-        features: ['Every card design', 'Up to 15 invitations', 'Personal links and live replies', 'English, Malay and Chinese'],
+        features: ['All 16 animated designs', 'Up to 15 invitations', 'Personal links and live replies', 'English, Malay and Chinese'],
     },
     card: {
         rank: 1, name: 'Invitation', price: 39, invites: Infinity,

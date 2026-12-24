@@ -1,0 +1,153 @@
+/* Card animations. Nothing here runs unless a cover has the class "play", and nothing at all
+   for people who ask their phone for less motion. "settled" skips the entrance.
+   Entrances fill backwards only, so every part ends exactly where cards.css puts it. */
+.fx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.fx i, .burst i { position: absolute; display: block; width: var(--s); height: var(--s); background: var(--c); }
+.fx i { left: var(--x); opacity: 0; }
+.petal { border-radius: 90% 8% 90% 8%; }
+.paper { height: calc(var(--s) * 1.5) !important; border-radius: 1.5px; }
+.spark, .glow { border-radius: 50%; box-shadow: 0 0 calc(var(--s) * 2.4) var(--c); }
+.bokeh { border-radius: 50%; }
+.fx .bird { background: none; height: calc(var(--s) * .36); }
+.bird::before, .bird::after { content: ""; position: absolute; top: 0; width: 50%; height: 100%; border-top: 2px solid var(--c); }
+.bird::before { left: 0; border-radius: 0 80% 0 0; transform-origin: 100% 0; } .bird::after { right: 0; border-radius: 80% 0 0 0; transform-origin: 0 0; }
+.fx .shoot { width: 90px; height: 1.5px; background: linear-gradient(90deg, #fff0, #fff3d0); rotate: 28deg; top: calc(var(--y) * .3); }
+.burst { position: fixed; z-index: 60; width: 0; height: 0; pointer-events: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+    /* ---- floating bits ---- */
+    .play .fall { top: 0; animation: fall var(--t) linear var(--d) infinite; }
+    .play .rise { top: 0; animation: up var(--t) linear var(--d) infinite; }
+    .play .float { top: var(--y); animation: float var(--t) ease-in-out var(--d) infinite; }
+    .play .fx .bird { top: var(--y); left: 0; animation: fly var(--t) linear var(--d) infinite; }
+    .play .bird::before { animation: flap .7s ease-in-out infinite alternate; } .play .bird::after { animation: flap2 .7s ease-in-out infinite alternate; }
+    .play .shoot { animation: shoot var(--t) ease-in var(--d) infinite; }
+    @keyframes fall { 0% { transform: translate3d(0, -6cqh, 0) rotate(0); opacity: 0; } 8% { opacity: .95; } 25% { transform: translate3d(var(--w), 22cqh, 0) rotate(calc(var(--r) * .25)) rotateY(120deg); } 50% { transform: translate3d(calc(var(--w) * -.5), 50cqh, 0) rotate(calc(var(--r) * .5)) rotateY(220deg); } 75% { transform: translate3d(var(--w), 77cqh, 0) rotate(calc(var(--r) * .75)) rotateY(320deg); opacity: .9; } 100% { transform: translate3d(0, 106cqh, 0) rotate(var(--r)) rotateY(420deg); opacity: 0; } }
+    @keyframes up { 0% { transform: translate3d(0, 103cqh, 0); opacity: 0; } 15% { opacity: .9; } 50% { transform: translate3d(var(--w), 58cqh, 0); opacity: .5; } 70% { opacity: .9; } 100% { transform: translate3d(calc(var(--w) * -.4), 12cqh, 0); opacity: 0; } }
+    @keyframes float { 0%, 100% { transform: translate3d(0, 0, 0) scale(.7); opacity: 0; } 30% { opacity: .75; } 50% { transform: translate3d(var(--w), -34px, 0) scale(1.1); opacity: .35; } 70% { opacity: .75; } }
+    .play .bokeh { animation-name: bokeh; }
+    @keyframes bokeh { 0%, 100% { transform: translate3d(0, 0, 0) scale(.8); opacity: 0; } 50% { transform: translate3d(var(--w), -30px, 0) scale(1.1); opacity: .38; } }
+    @keyframes fly { from { transform: translate3d(-12cqw, 0, 0); opacity: .85; } 50% { transform: translate3d(50cqw, calc(var(--w) * -1), 0); } to { transform: translate3d(112cqw, -10px, 0); opacity: .85; } }
+    @keyframes flap { from { transform: rotate(28deg); } to { transform: rotate(-10deg); } } @keyframes flap2 { from { transform: rotate(-28deg); } to { transform: rotate(10deg); } }
+    @keyframes shoot { 0%, 90% { transform: translateX(-60cqw); opacity: 0; } 92% { opacity: 1; } 99%, 100% { transform: translateX(70cqw); opacity: 0; } }
+
+    /* ---- the words ---- */
+    .play:not(.settled) .face > * { animation: rise .9s cubic-bezier(.2, .8, .3, 1) calc(.45s + var(--o, 0) * .14s) backwards; }
+    .face > :nth-child(2) { --o: 1; } .face > :nth-child(3) { --o: 2; } .face > :nth-child(4) { --o: 5; } .face > :nth-child(5) { --o: 6; } .face > :nth-child(6) { --o: 7; } .face > :nth-child(n + 7) { --o: 8; }
+    .play:not(.settled) .face > .names { animation: none; }
+    .play:not(.settled) .names > * { animation: name 1s cubic-bezier(.2, .8, .3, 1) .7s backwards; }
+    .play:not(.settled) .names > i { animation: pop .7s cubic-bezier(.3, 1.6, .5, 1) .95s backwards; } .play:not(.settled) .names > :last-child { animation-delay: 1.1s; }
+    @keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+    @keyframes name { from { opacity: 0; transform: translateY(.35em) scale(.94); } }
+    @keyframes pop { from { opacity: 0; transform: scale(.2) rotate(-30deg); } }
+    /* script names are written on */
+    .play:not(.settled):is(.t-melati, .t-raya, .t-klasik) .names > span { animation: write 1.3s cubic-bezier(.5, .1, .4, 1) .6s backwards; } .play:not(.settled):is(.t-melati, .t-raya, .t-klasik) .names > :last-child { animation-delay: 1.35s; }
+    @keyframes write { from { clip-path: inset(-40% 105% -40% -12%); } to { clip-path: inset(-40% -12% -40% -12%); } }
+    .play.t-kota:not(.settled) .names > * { animation: slam .7s cubic-bezier(.2, 1.3, .4, 1) .5s backwards; } .play.t-kota:not(.settled) .names > i { animation-delay: .64s; } .play.t-kota:not(.settled) .names > :last-child { animation-delay: .78s; }
+    @keyframes slam { from { opacity: 0; transform: translateX(-60cqw) skewX(14deg); } }
+    /* light passes over gold lettering */
+    .play:is(.t-songket, .t-malam, .t-marigold) .names > span { padding: .12em .14em; margin: -.12em -.14em; background: linear-gradient(105deg, currentColor 42%, #fffbe6 50%, currentColor 58%) 120% 0 / 260% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+    .play.settled:is(.t-songket, .t-malam, .t-marigold) .names > span { animation: foil 6s ease-in-out 1s infinite; }
+    .play:not(.settled):is(.t-songket, .t-malam, .t-marigold) .names > span { animation: name 1s cubic-bezier(.2, .8, .3, 1) .7s backwards, foil 6s ease-in-out 2.2s infinite; } .play:not(.settled):is(.t-songket, .t-malam, .t-marigold) .names > :last-child { animation-delay: 1.1s, 2.5s; }
+    @keyframes foil { 0% { background-position: 120% 0; } 45%, 100% { background-position: -40% 0; } }
+    .play .face .btn::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 2px var(--act); opacity: 0; animation: ring 3s ease-out 3s infinite; }
+    .cover.t-foto .btn, .cover.t-pantai .btn, .cover.t-xi .btn { --act: #fff; } .cover .btn { position: relative; }
+    @keyframes ring { 0% { opacity: .7; transform: scale(1); } 60%, 100% { opacity: 0; transform: scale(1.16, 1.45); } }
+
+    /* ---- shared parts of the drawings ---- */
+    .play:not(.settled) .bl { animation: bloom 1.2s cubic-bezier(.25, 1.35, .45, 1) calc(.35s + var(--i) * .055s) backwards; }
+    .play:not(.settled) .gr { animation: grow 1s cubic-bezier(.25, 1.1, .45, 1) calc(.1s + var(--i) * .045s) backwards; }
+    .play:not(.settled) .dr { animation: draw 2.2s cubic-bezier(.45, .05, .3, 1) calc(var(--i, 0) * .09s) backwards; }
+    .play:not(.settled) .dot { animation: grow .6s cubic-bezier(.3, 1.7, .5, 1) calc(1.1s + var(--i) * .07s) backwards; }
+    .play .sw { animation: sway 5s ease-in-out calc(var(--i) * -.7s) infinite alternate; }
+    .play .tw { animation: twinkle 3s ease-in-out calc(var(--i) * -.55s) infinite; }
+    .play .spin-slow { animation: turn 90s linear infinite; }
+    @keyframes bloom { from { transform: scale(0) rotate(-100deg); } }
+    @keyframes grow { from { transform: scale(0); } }
+    @keyframes draw { from { stroke-dasharray: 1 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1 1; stroke-dashoffset: 0; } }
+    @keyframes sway { from { transform: rotate(-2.6deg); } to { transform: rotate(2.6deg); } }
+    @keyframes twinkle { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.35) rotate(45deg); opacity: .35; } }
+    @keyframes turn { to { transform: rotate(1turn); } }
+
+    /* ---- each design ---- */
+    .play:is(.t-melati, .t-raya) .art svg { transform-origin: 0 0; animation: sway 7s ease-in-out infinite alternate; }
+
+    .play .band { overflow: hidden; }
+    .play .band::after, .play .cloth::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, #fff0 40%, #fff4cf66 50%, #fff0 60%); transform: translateX(-100%); animation: sheen 6s ease-in-out 2s infinite; }
+    .play .cloth::after { background: linear-gradient(170deg, #fff0 40%, #ffe3b840 50%, #fff0 60%); animation-name: sheen-y; }
+    @keyframes sheen { 45%, 100% { transform: translateX(100%); } } @keyframes sheen-y { from { transform: translateY(-100%); } 55%, 100% { transform: translateY(100%); } }
+    .play:not(.settled) .band.a { animation: from-top 1.1s cubic-bezier(.2, .8, .3, 1) backwards; } .play:not(.settled) .band.b { animation: from-bottom 1.1s cubic-bezier(.2, .8, .3, 1) backwards; }
+    @keyframes from-top { from { translate: 0 -100%; } } @keyframes from-bottom { from { translate: 0 100%; } }
+
+    .play:not(.settled) .moon { animation: moon .9s cubic-bezier(.3, 1.5, .5, 1) backwards; }
+    @keyframes moon { from { scale: 0; } }
+    .play:not(.settled) .hl { animation: meet-l .9s cubic-bezier(.5, 0, .2, 1.25) .7s backwards; } .play:not(.settled) .hr { animation: meet-r .9s cubic-bezier(.5, 0, .2, 1.25) .7s backwards; }
+    .play:not(.settled) .tie { transform-origin: 50px 0; animation: tie .5s ease-out 1.45s backwards; }
+    @keyframes meet-l { from { transform: translateX(-70px); opacity: 0; } } @keyframes meet-r { from { transform: translateX(70px); opacity: 0; } } @keyframes tie { from { transform: scaleX(0); } }
+    .play .cl { animation: drift 9s ease-in-out calc(var(--i) * -3s) infinite alternate; }
+    .play:not(.settled) .clouds { animation: from-bottom 1.2s cubic-bezier(.2, .8, .3, 1) .2s backwards; }
+    @keyframes drift { from { transform: translateX(-26px); } to { transform: translateX(26px); } }
+
+    .play:not(.settled) .garland { animation: from-top 1.3s cubic-bezier(.3, 1.3, .5, 1) backwards; }
+
+    .play:not(.settled) .cloth { animation: unroll 1.7s cubic-bezier(.5, .05, .2, 1) backwards; }
+    @keyframes unroll { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+
+    .play:not(.settled) .moonrise { animation: moonrise 1.8s cubic-bezier(.2, .8, .3, 1) .7s backwards; }
+    @keyframes moonrise { from { transform: translateY(90px); opacity: 0; } }
+
+    .play .photo, .play .pic { animation: zoom 14s ease-in-out infinite alternate; }
+    @keyframes zoom { from { transform: scale(1.14); } to { transform: scale(1); } }
+
+    .play .sun { animation: hover 7s ease-in-out 1.2s infinite alternate; }
+    .play:not(.settled) .sun { animation: drop 1.2s cubic-bezier(.3, 1.45, .5, 1) backwards, hover 7s ease-in-out 1.2s infinite alternate; }
+    @keyframes drop { from { translate: 30% -90%; } } @keyframes hover { to { transform: translate(-3%, 4%) scale(1.04); } }
+
+    .play:not(.settled) .sunrise { animation: sunrise 2.6s cubic-bezier(.2, .7, .3, 1) .1s backwards; }
+    @keyframes sunrise { from { transform: translateY(170px); } }
+    .play .glint { transform-origin: 195px 0; animation: glint 2.8s ease-in-out calc(var(--i) * -.6s) infinite alternate; } @keyframes glint { to { transform: scaleX(.62); opacity: .5; } }
+    .play .wave { transform-origin: 195px 0; animation: wave 6s ease-in-out calc(var(--i) * -3s) infinite alternate; } @keyframes wave { from { transform: translateX(-16px) scaleX(1.12); } to { transform: translateX(16px) scaleX(1.12); } }
+
+    .play:not(.settled) .tiles { animation: iris 1.6s cubic-bezier(.4, 0, .2, 1) backwards; } @keyframes iris { from { clip-path: circle(0 at 50% 50%); } to { clip-path: circle(80% at 50% 50%); } }
+    .play:not(.settled) .plaque { transform-origin: 195px 390px; animation: plaque 1.1s cubic-bezier(.3, 1.35, .5, 1) .5s backwards; } @keyframes plaque { from { transform: scale(0); } }
+
+    .play:not(.settled) .field-b { animation: from-bottom 1.1s cubic-bezier(.2, .8, .3, 1) backwards; }
+
+    /* off screen: hold still */
+    .cover.rest *, .cover.rest *::before, .cover.rest *::after { animation-play-state: paused !important; }
+
+    /* ---- the burst ---- */
+    .burst i { left: 0; top: 0; animation: thrown var(--t) cubic-bezier(.1, .7, .4, 1) both; }
+    @keyframes thrown { 0% { transform: translate(-50%, -50%) scale(.2); opacity: 1; } 45% { transform: translate(var(--dx), var(--dy)) rotate(calc(var(--r) * .6)) scale(1); opacity: 1; } 100% { transform: translate(calc(var(--dx) * 1.15), calc(var(--dy) + var(--g))) rotate(var(--r)); opacity: 0; } }
+
+    /* ---- sections of the page arrive as you scroll, where the browser can do it ---- */
+    @supports (animation-timeline: view()) {
+        .content > section, .content > .photo-main { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry min(60%, 260px); }
+    }
+}
+
+/* ---- the envelope ---- */
+.sealed { position: fixed; inset: 0; z-index: 50; background: var(--paper); color: var(--ink); transition: opacity .55s, transform .6s; }
+.sealed.gone { opacity: 0; transform: scale(1.35); pointer-events: none; }
+.sealed button:not(.x) { width: 100%; height: 100%; border: 0; background: none; color: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: min(5vh, 38px); padding: 20px; font: inherit; }
+.sealed button:focus-visible { outline: 0; } .sealed button:focus-visible .btn { outline: 3px solid var(--ink); outline-offset: 3px; }
+.sealed .to { display: grid; gap: 4px; text-align: center; font-size: 18px; color: var(--soft); max-width: 32ch; overflow-wrap: anywhere; } .sealed .to b { color: var(--ink); font-size: 22px; font-weight: 650; }
+.env { position: relative; width: min(66vw, 280px, 42vh); aspect-ratio: 3/4; display: block; }
+.env > span { position: absolute; display: block; }
+.env .back, .env .front, .env .flap { background: var(--act); }
+.env .back { inset: 0; border-radius: 10px; box-shadow: inset 0 0 0 200px #0003, 0 24px 50px #0004; }
+.env .slip { box-shadow: 0 2px 14px #0003; left: 5%; right: 5%; top: 4%; bottom: 4%; border-radius: 6px; overflow: hidden; }
+.env .front::before, .env .flap::before { content: ""; position: absolute; inset: 0; }
+.env .flap::before { background: linear-gradient(#fff3, #ffffff14); } .env .front::before { background: linear-gradient(#0000 55%, #0000001f); }
+.env .front { inset: 0; border-radius: 10px; clip-path: polygon(0 0, 50% 46%, 100% 0, 100% 100%, 0 100%); }
+.env .flap { left: 0; right: 0; top: 0; height: 54%; border-radius: 10px 10px 0 0; clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: 50% 0; }
+.env .wax { left: 50%; top: 52%; width: 29%; aspect-ratio: 1; margin: -14.5% 0 0 -14.5%; border-radius: 47% 53% 50% 50% / 52% 48% 53% 47%; background: var(--paper); color: var(--ink); display: grid; place-content: center; font: 500 24px/1 Cormorant, serif; box-shadow: 0 3px 10px #0004, inset 0 0 0 4px var(--paper), inset 0 0 0 5.5px var(--line); }
+@media (prefers-reduced-motion: no-preference) {
+    .sealed .env { animation: bob 3.4s ease-in-out infinite alternate; } @keyframes bob { from { transform: translateY(6px) rotate(-1.2deg); } to { transform: translateY(-6px) rotate(1.2deg); } }
+    .sealed .wax { animation: beat 1.8s ease-in-out infinite; } @keyframes beat { 0%, 60%, 100% { transform: scale(1); } 30% { transform: scale(1.09); } }
+}
+.sealed.open .env { animation: none; transform: translateY(6vh); transition: transform .7s; }
+.sealed.open .to, .sealed.open .btn { opacity: 0; transition: opacity .25s; }
+.sealed.open .wax { animation: crack .35s ease-in forwards; } @keyframes crack { 40% { transform: scale(1.22); opacity: 1; } to { transform: scale(.4) rotate(40deg); opacity: 0; } }
+.sealed.open .flap { animation: unflap .7s ease-in-out .22s forwards; } @keyframes unflap { from { transform: perspective(1100px) rotateX(0); } 49% { z-index: 1; filter: none; } 50%, to { z-index: -1; filter: brightness(.78); } to { transform: perspective(1100px) rotateX(180deg); } }
+.sealed.open .slip { animation: slip .75s cubic-bezier(.3, .9, .3, 1) .75s forwards; } @keyframes slip { to { transform: translateY(-56%) scale(1.1); } }

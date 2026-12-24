@@ -1,4 +1,4 @@
-/* Fonts and the eight card designs. Used by the guest page, the studio and the home page. */
+/* Fonts and the card designs. Used by the guest page, the studio and the home page. */
 @font-face { font-family: Figtree; src: url(../assets/fonts/figtree.woff2) format("woff2"); font-weight: 300 900; font-display: swap; }
 @font-face { font-family: Marcellus; src: url(../assets/fonts/marcellus.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: Pinyon; src: url(../assets/fonts/pinyon.woff2) format("woff2"); font-display: swap; }
@@ -15,6 +15,15 @@
 .t-malam { --paper: #0e1836; --ink: #f6ead0; --soft: #b9c0d8; --act: #e5c57f; --on: #131f45; --line: #33416c; --tint: #17264d; --face: Marcellus, serif; }
 .t-lights { --paper: #fbf5ec; --ink: #46331f; --soft: #7b6549; --act: #7a5326; --on: #fff; --line: #e6d8c2; --tint: #fff; --face: Cormorant, serif; }
 .t-kota { --paper: #dfe4ff; --ink: #1c1f8f; --soft: #4b4fa8; --act: #1c1f8f; --on: #fff; --line: #b6bff5; --tint: #eef0ff; --face: Syne, Figtree, sans-serif; }
+
+.t-foto { --paper: #faf9f7; --ink: #232120; --soft: #6b6561; --act: #232120; --on: #fff; --line: #e2ddd7; --tint: #fff; --face: Cormorant, serif; }
+.t-raya { --paper: #ffe9e6; --ink: #64102c; --soft: #93475a; --act: #c4204a; --on: #fff; --line: #f3c5c3; --tint: #fff7f5; --face: Pinyon, cursive; }
+.t-pantai { --paper: #fff0dd; --ink: #4a1f45; --soft: #85526f; --act: #a5305d; --on: #fff; --line: #f0d2b8; --tint: #fffaf2; --face: Marcellus, serif; }
+.t-nyonya { --paper: #fffaf0; --ink: #14534f; --soft: #4c7a75; --act: #c23a5b; --on: #fff; --line: #dfe3d0; --tint: #fff; --face: Cormorant, serif; }
+.t-rimba { --paper: #0d3626; --ink: #f4f1dc; --soft: #b9d0b3; --act: #ffa06f; --on: #3a1507; --line: #2c5f47; --tint: #144532; --face: Cormorant, serif; }
+.t-klasik { --paper: #ffffff; --ink: #1d1d1f; --soft: #66666b; --act: #1d1d1f; --on: #fff; --line: #dedee2; --tint: #fafafa; --face: Pinyon, cursive; }
+.t-batik { --paper: #16336b; --ink: #f7efdc; --soft: #b9c9e6; --act: #f0b352; --on: #14284f; --line: #3a588f; --tint: #1c3d7c; --face: Marcellus, serif; }
+.t-kolam { --paper: #0b555c; --ink: #fdf8ea; --soft: #b5d8d5; --act: #ffc94d; --on: #0a3d42; --line: #2f7a80; --tint: #0f646b; --face: Cormorant, serif; }
 
 .cover { position: relative; container-type: size; width: 100%; height: 100%; overflow: hidden; background: var(--paper); color: var(--ink); font-family: Figtree, system-ui, sans-serif; }
 .cover .art, .cover .art > div { position: absolute; }
@@ -77,3 +86,57 @@
 .t-kota .names { --n: 21; line-height: .92; letter-spacing: -.045em; font-weight: 700; }
 .t-kota .names i { font-size: .8em; }
 .t-kota .kicker, .t-kota .where { color: var(--ink); }
+
+.t-foto .pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.t-foto div.pic { background: url(../assets/light.jpg) 100% 100% / auto 150% #6d5a42; }
+.cover.t-foto { color: #fff; --soft: #f3eee8; background: #4b4039; }
+.t-foto .art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#0000 34%, #17100c99 62%, #17100ce0); }
+.t-foto .face { justify-content: flex-end; padding-bottom: calc(var(--u) * 14); }
+.t-foto .names { --n: 17; margin-top: calc(var(--u) * 2.5); }
+.t-foto .names i { font-size: .6em; font-style: italic; margin: 0; }
+.t-foto .when { margin-top: calc(var(--u) * 4); }
+.cover.t-foto .btn { background: #fff; color: #232120; }
+
+.t-raya .bloom { width: min(66cqw, 42cqh); aspect-ratio: 1; }
+.t-raya .bloom.a { top: -5cqh; left: -9cqw; } .t-raya .bloom.b { bottom: -6cqh; right: -9cqw; transform: rotate(180deg); }
+.t-raya .names { --n: 21; line-height: .92; }
+.t-raya .names i { font: italic 500 .5em/1 Cormorant, serif; margin: .14em 0; }
+
+.cover.t-pantai { background: linear-gradient(#ffd9a6, #ffb184 38%, #f58a78 60%); --soft: #6d3557; }
+.t-pantai .beach { left: 0; right: 0; bottom: 0; height: min(108cqw, 52cqh); }
+.t-pantai .face { justify-content: flex-start; padding-top: 11cqh; }
+.t-pantai .names { --n: 16.5; margin-top: calc(var(--u) * 4); }
+.t-pantai .names i { font-size: .5em; margin: .2em 0; }
+.t-pantai .when { margin-top: calc(var(--u) * 5); }
+.cover.t-pantai .btn { background: #fff4e2; color: #6c2a5a; margin-top: auto; margin-bottom: 1cqh; }
+
+.t-nyonya .tiles { inset: 0; }
+.t-nyonya .face { padding: 0 calc(var(--u) * 18); }
+.t-nyonya .names { --n: 14.5; font-style: italic; color: #b8375a; }
+.t-nyonya .names i { font-size: .6em; margin: .05em 0; color: #14534f; }
+
+.t-rimba .art svg, .t-raya .art svg { overflow: visible; }
+.t-rimba .canopy { left: 0; right: 0; height: min(72cqw, 36cqh); }
+.t-rimba .canopy.a { top: 0; } .t-rimba .canopy.b { bottom: 0; transform: rotate(180deg); height: min(34cqw, 16cqh); }
+.t-rimba .face { padding-top: 25cqh; padding-bottom: 15cqh; }
+.t-rimba .names { --n: 14; font-style: italic; }
+.t-rimba .names i { font-size: .6em; margin: .02em 0; color: #ffa06f; }
+
+.t-klasik .lines { inset: 0; }
+.t-klasik .face { padding: calc(var(--u) * 13); }
+.t-klasik .seal { position: relative; width: calc(var(--u) * 33); aspect-ratio: 1; margin-bottom: calc(var(--u) * 6); }
+.t-klasik .seal b { position: absolute; inset: 0; display: grid; grid-auto-flow: column; place-content: center; align-items: center; gap: .1em; font: 500 calc(var(--u) * 9)/1 Cormorant, serif; }
+.t-klasik .seal i { font-size: .6em; }
+.t-klasik .names { --n: 16.5; line-height: 1; }
+.t-klasik .names i { font: italic 500 .5em/1 Cormorant, serif; margin: .14em 0; }
+
+.t-batik .field-b { left: 0; right: 0; bottom: 0; height: min(92cqw, 39cqh); }
+.t-batik .face { justify-content: flex-start; padding-top: 7.5cqh; }
+.t-batik .names { --n: 16.5; }
+.t-batik .names i { font-size: .5em; margin: .25em 0; color: #f0b352; }
+.t-batik .when { margin-top: calc(var(--u) * 5.5); }
+
+.t-kolam .mandala { width: min(112cqw, 62cqh); aspect-ratio: 1; left: 50%; top: 0; transform: translate(-50%, -50%); }
+.t-kolam .face { padding-top: 32cqh; }
+.t-kolam .names { --n: 17; font-style: italic; }
+.t-kolam .names i { font-size: .6em; margin: .02em 0; color: #ffc94d; }

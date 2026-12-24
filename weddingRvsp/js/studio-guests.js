@@ -17,14 +17,14 @@ const room = () => PLANS[planOf(S.ev)].invites - invited();
 
 export function show(el) {
     root = el; shown = 60;
-    root.innerHTML = `<div class="stack" style="gap:18px"><div class="between"><h1>Guests</h1><button class="btn" data-g="add">${icon.plus}Add guests</button></div><div id="g-top"></div>
+    root.innerHTML = `<div class="stack" style="gap:18px"><div class="between"><h1>Guests</h1><div class="row" style="flex-wrap:nowrap"><button class="round tool" data-g="more-menu" aria-label="Message and export">${icon.dots}</button><button class="btn fab" data-g="add">${icon.plus}Add guests</button></div></div><div id="g-top"></div>
         <div class="find">${icon.search}<label class="sr" for="g-q">Search guests</label><input id="g-q" type="search" placeholder="Search guests" value="${esc(query)}" autocomplete="off"></div><div class="chips" id="g-chips"></div><div id="g-list"></div></div>`;
     update();
 }
 export function update() {
     const t = tally(S.parties);
     const left = room();
-    $('#g-top', root).innerHTML = t.parties ? `<div class="row">${t.unsent ? `<button class="btn small" data-act="send-run">Send ${t.unsent} on WhatsApp</button>` : ''}${t.waiting ? `<button class="btn small quiet" data-act="remind-run">Remind ${t.waiting}</button>` : ''}<button class="btn small quiet" data-g="message">Edit message</button><button class="btn small quiet" data-g="csv">${icon.down}Export</button></div>${left < 5 ? `<p class="hint" style="margin-top:12px">${left > 0 ? `${left} of ${PLANS.free.invites} free invitations left.` : `You’ve used all ${PLANS.free.invites} free invitations.`} <button class="btn plain small" data-act="upgrade" data-plan="card">See plans</button></p>` : ''}` : '';
+    $('#g-top', root).innerHTML = t.parties ? `<div class="row">${t.unsent ? `<button class="btn small" data-act="send-run">Send ${t.unsent} on WhatsApp</button>` : ''}${t.waiting ? `<button class="btn small quiet" data-act="remind-run">Remind ${t.waiting}</button>` : ''}</div>${left < 5 ? `<p class="hint" style="margin-top:12px">${left > 0 ? `${left} of ${PLANS.free.invites} free invitations left.` : `You’ve used all ${PLANS.free.invites} free invitations.`} <button class="btn plain small" data-act="upgrade" data-plan="card">See plans</button></p>` : ''}` : '';
     const chips = { all: ['All', t.parties], unsent: ['Not sent', t.unsent], waiting: ['No reply', t.waiting], yes: ['Coming', t.yes], no: ['Can’t come', t.no] };
     $('#g-chips', root).innerHTML = Object.entries(chips).map(([k, [l, n]]) => `<button data-chip="${k}" aria-pressed="${k === filter}">${l} ${n}</button>`).join('');
     $('.find', root).hidden = $('#g-chips', root).hidden = !t.parties;
@@ -83,8 +83,8 @@ function messageSheet() {
 function addSheet() {
     if (room() <= 0) { upgrade('card'); return; }
     const canPick = 'contacts' in navigator && 'select' in navigator.contacts;
-    const el = sheet('Add guests', `<label class="field"><span>One guest or family per line</span><textarea id="a-t" rows="8" placeholder="Aunty Rose, 013-555 0102, 2&#10;Uncle Rahman and family, 012-555 0101, 5&#10;Mei Yee"></textarea><small>Name, phone, seats. Only the name is needed. You can paste straight from Excel or Google Sheets.</small></label>
-        ${canPick ? '<div><button class="btn quiet small" id="a-c">Choose from my contacts</button></div>' : ''}<p id="a-n" class="hint" role="status"></p><button class="btn wide" id="a-ok" disabled>Add guests</button>`);
+    const el = sheet('Add guests', `<label class="field"><span>One guest or family per line</span><textarea id="a-t" rows="6" placeholder="Aunty Rose, 013-555 0102, 2&#10;Uncle Rahman and family, 012-555 0101, 5&#10;Mei Yee"></textarea><small>Name, phone, seats. Only the name is needed. You can paste straight from Excel or Google Sheets.</small></label>
+        ${canPick ? '<div><button class="btn quiet small" id="a-c">Choose from my contacts</button></div>' : ''}<p id="a-n" class="hint" role="status"></p><div class="stick"><button class="btn wide" id="a-ok" disabled>Add guests</button></div>`);
     const box = $('#a-t', el), ok = $('#a-ok', el);
     const read = () => {
         const list = parseGuests(box.value), left = room();
@@ -118,10 +118,9 @@ export function guestSheet(id) {
         <label class="field"><span>Name</span><input id="p-name" maxlength="80" value="${esc(p.name)}"></label>
         <label class="field"><span>Phone</span><input id="p-phone" type="tel" value="${esc(p.phone)}"></label>
         <div class="two"><label class="field"><span>Seats offered</span><input id="p-max" type="number" min="1" max="20" inputmode="numeric" value="${p.max || 1}"></label><label class="field"><span>Table</span><input id="p-table" maxlength="20" value="${esc(p.table)}"></label></div>
-        <button class="btn wide" id="p-ok">Save</button>
         <div><span class="label">Replied by phone or in person?</span><div class="row"><button class="btn small quiet" id="p-yes">Coming</button><button class="btn small quiet" id="p-no">Can’t come</button>${r ? '<button class="btn small plain" id="p-clear">Clear reply</button>' : ''}</div></div>
         <div><span class="label">Their link</span><div class="row"><button class="btn small quiet" id="p-copy">${icon.copy}Copy</button><button class="btn small quiet" id="p-qr">${icon.qr}QR</button><button class="btn small quiet" id="p-wa">${icon.chat}WhatsApp</button></div></div>
-        <div><button class="btn danger" id="p-del" style="padding-left:0">Remove guest</button></div>`);
+        <div><button class="btn danger" id="p-del" style="padding-left:0">Remove guest</button></div><div class="stick"><button class="btn wide" id="p-ok">Save</button></div>`);
     const val = (s) => $(s, el).value.trim();
     // Someone who came through the group link becomes a normal guest once they're edited.
     $('#p-ok', el).onclick = (e) => busy(e.target, async () => {
@@ -155,7 +154,10 @@ document.addEventListener('click', async (e) => {
     if (s && (S.ev.published || await guard())) openWhatsApp(S.parties.find((p) => p.id === s.dataset.send));
     if (!g) return;
     if (g.dataset.g === 'add') addSheet();
-    if (g.dataset.g === 'message') messageSheet();
+    if (g.dataset.g === 'more-menu') {
+        const el = sheet('Guest list', `<button class="menu" id="mn-m">${icon.chat}<span><b>Edit WhatsApp message</b><small>Change the invitation and reminder wording</small></span></button><button class="menu" id="mn-c" ${S.parties.length ? '' : 'disabled'}>${icon.down}<span><b>Export to Excel</b><small>Everyone, with replies, tables and food needs</small></span></button>`);
+        $('#mn-m', el).onclick = messageSheet;
+        $('#mn-c', el).onclick = () => { closeSheet(); const url = URL.createObjectURL(new Blob([toCsv(S.parties)], { type: 'text/csv' })); saveFile(url, `${S.ev.slug}-guests.csv`); setTimeout(() => URL.revokeObjectURL(url), 5000); };
+    }
     if (g.dataset.g === 'more') { shown += 60; update(); }
-    if (g.dataset.g === 'csv') { const url = URL.createObjectURL(new Blob([toCsv(S.parties)], { type: 'text/csv' })); saveFile(url, `${S.ev.slug}-guests.csv`); setTimeout(() => URL.revokeObjectURL(url), 5000); }
 });

@@ -15,7 +15,7 @@ export function show(el) {
         root.innerHTML = `<div class="narrow stack" style="gap:20px"><h1>The day</h1><section class="next"><h2>Greet every guest by name</h2><p>Guests show the QR on their invitation. Whoever is at the door scans it with a phone and sees their name, party size and table.</p><ul class="ticks">${PLANS.day.features.slice(1).map((f) => `<li>${icon.check}${esc(f)}</li>`).join('')}</ul><button class="btn" data-act="upgrade" data-plan="day">See the ${PLANS.day.name} plan</button></section></div>`;
         return;
     }
-    root.innerHTML = `<div class="stack" style="gap:18px"><div class="between"><h1>The day</h1><button class="btn" data-d="scan">${icon.qr}Scan guest</button></div><div id="d-nums" class="nums"></div>
+    root.innerHTML = `<div class="stack" style="gap:18px"><div class="between"><h1>The day</h1><button class="btn fab" data-d="scan">${icon.qr}Scan guest</button></div><div id="d-nums" class="nums"></div>
         <div class="chips"><button data-mode="door">Check-in</button><button data-mode="tables">Tables</button></div>
         <div class="find">${icon.search}<label class="sr" for="d-q">Find a guest</label><input id="d-q" type="search" placeholder="Find a guest" value="${esc(query)}" autocomplete="off"></div><div id="d-list"></div></div>`;
     update();
@@ -26,7 +26,7 @@ export function update() {
     const seated = coming().filter((p) => p.table).length;
     $('#d-nums', root).innerHTML = mode === 'door'
         ? `<div class="num yes"><b>${t.arrived}</b><span>here now</span></div><div class="num"><b>${Math.max(0, t.heads - t.arrived)}</b><span>on the way</span></div><div class="num"><b>${t.heads}</b><span>expected</span></div>`
-        : `<div class="num yes"><b>${seated}</b><span>parties seated</span></div><div class="num"><b>${coming().length - seated}</b><span>need a table</span></div><div class="num"><b>${new Set(coming().map((p) => p.table).filter(Boolean)).size}</b><span>tables</span></div>`;
+        : `<div class="num yes"><b>${seated}</b><span>seated</span></div><div class="num"><b>${coming().length - seated}</b><span>no table</span></div><div class="num"><b>${new Set(coming().map((p) => p.table).filter(Boolean)).size}</b><span>tables</span></div>`;
     $$('[data-mode]', root).forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === mode));
     const q = query.toLowerCase();
     const hit = (p) => !q || `${p.name} ${p.table}`.toLowerCase().includes(q);

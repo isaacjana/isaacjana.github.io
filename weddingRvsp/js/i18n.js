@@ -4,7 +4,7 @@ export const LANGS = { en: 'English', ms: 'Bahasa Melayu', zh: '中文' };
 
 const T = {
     en: {
-        weddingOf: 'The wedding of', dear: 'Dear {name}', opening: 'You’re invited', reply: 'Reply', open: 'Open invitation',
+        weddingOf: 'The wedding of', dear: 'Dear {name}', opening: 'You’re invited', reply: 'Reply', open: 'Open invitation', details: 'See the details',
         toGo: '{n} days to go', tomorrow: 'Tomorrow', today: 'Today', married: 'Just married',
         whenWhere: 'When and where', directions: 'Google Maps', waze: 'Waze', calendar: 'Calendar', googleCal: 'Google Calendar', appleCal: 'Apple or other calendar',
         map: 'Map', dress: 'What to wear', notes: 'Good to know', photos: 'Photos', registry: 'Gift registry', viewRegistry: 'View registry',
@@ -23,7 +23,7 @@ const T = {
         remindMsg: 'Hi {name}, we’re finalising the guest list for our wedding on {date}. Could you let us know if you can come?\n{link}',
     },
     ms: {
-        weddingOf: 'Majlis perkahwinan', dear: 'Kepada {name}', opening: 'Anda dijemput', reply: 'Jawab', open: 'Buka jemputan',
+        weddingOf: 'Majlis perkahwinan', dear: 'Kepada {name}', opening: 'Anda dijemput', reply: 'Jawab', open: 'Buka jemputan', details: 'Lihat butiran',
         toGo: '{n} hari lagi', tomorrow: 'Esok', today: 'Hari ini', married: 'Selamat pengantin baru',
         whenWhere: 'Tarikh dan tempat', directions: 'Google Maps', waze: 'Waze', calendar: 'Kalendar', googleCal: 'Google Calendar', appleCal: 'Apple atau kalendar lain',
         map: 'Peta', dress: 'Tema pakaian', notes: 'Maklumat tambahan', photos: 'Gambar', registry: 'Senarai hadiah', viewRegistry: 'Lihat senarai',
@@ -42,7 +42,7 @@ const T = {
         remindMsg: 'Salam {name}, kami sedang memuktamadkan senarai tetamu untuk majlis pada {date}. Boleh maklumkan sama ada anda dapat hadir?\n{link}',
     },
     zh: {
-        weddingOf: '诚邀出席婚礼', dear: '致 {name}', opening: '诚邀您出席', reply: '回复', open: '打开请柬',
+        weddingOf: '诚邀出席婚礼', dear: '致 {name}', opening: '诚邀您出席', reply: '回复', open: '打开请柬', details: '查看详情',
         toGo: '还有 {n} 天', tomorrow: '明天', today: '就在今天', married: '新婚快乐',
         whenWhere: '时间与地点', directions: 'Google 地图', waze: 'Waze', calendar: '日历', googleCal: 'Google 日历', appleCal: 'Apple 或其他日历',
         map: '地图', dress: '着装', notes: '温馨提示', photos: '照片', registry: '礼物清单', viewRegistry: '查看清单',

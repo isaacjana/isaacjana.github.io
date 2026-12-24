@@ -13,5 +13,5 @@ export const icon = {
     x: svg('<path d="M6 6l12 12M18 6 6 18"/>'), back: svg('<path d="m14 6-6 6 6 6"/>'), next: svg('<path d="m10 6 6 6-6 6"/>'), search: svg('<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4 4"/>'),
     lock: svg('<rect x="5" y="10" width="14" height="10" rx="2.500"/><path d="M8 10V7.500a4 4 0 0 1 8 0V10"/>'), eye: svg('<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z"/><circle cx="12" cy="12" r="2.800"/>'),
     image: svg('<rect x="4" y="5" width="16" height="14" rx="2.500"/><circle cx="9" cy="10" r="1.500"/><path d="m5 17 5-4 3 2.500 3-3 3.500 3"/>'), coin: svg('<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500v9M9.500 9.500h3.700a1.700 1.700 0 0 1 0 3.500h-2.400a1.700 1.700 0 0 0 0 3.500h3.700" transform="translate(0 -1)"/>'),
-    down: svg('<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>'),
+    play: svg('<path d="M8 5.500v13l10.500-6.500Z"/>'), dots: svg('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.500"/>'), down: svg('<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>'),
 };

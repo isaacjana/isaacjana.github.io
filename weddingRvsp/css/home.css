@@ -1,7 +1,7 @@
 .bar { display: flex; justify-content: space-between; align-items: center; max-width: 1240px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) 20px 12px; }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 720; font-size: 18px; color: inherit; text-decoration: none; }
+.brand { min-height: 44px; display: flex; align-items: center; gap: 10px; font-weight: 720; font-size: 18px; color: inherit; text-decoration: none; }
 .bar nav { display: flex; gap: 8px; } .bar nav a { color: inherit; text-decoration: none; font-weight: 620; padding: 11px 12px; border-radius: 22px; } .bar nav a:hover { background: var(--wash); }
-.hero { max-width: 1240px; margin: 0 auto; padding: 36px 20px 30px; }
+.hero { max-width: 1240px; margin: 0 auto; padding: 20px 20px 22px; }
 .hero h1 { font-size: clamp(42px, 7.6vw, 84px); line-height: .99; letter-spacing: -.045em; font-weight: 780; max-width: 13ch; text-wrap: balance; }
 .sub { font-size: clamp(18px, 2vw, 21px); line-height: 1.45; color: var(--soft); max-width: 40ch; margin: 20px 0 26px; }
 .names-form { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: end; max-width: 720px; }
@@ -15,7 +15,7 @@
 .strip a { flex: none; width: min(62vw, 264px); scroll-snap-align: start; color: inherit; text-decoration: none; font-weight: 650; }
 .strip .thumb { aspect-ratio: 9/16; border-radius: 24px; margin-bottom: 12px; transition: transform .2s; }
 .strip a:hover .thumb { transform: translateY(-6px); }
-.block { max-width: 1240px; margin: 0 auto; padding: 56px 20px; }
+.block { max-width: 1240px; margin: 0 auto; padding: 40px 20px; }
 .block > h2 { font-size: clamp(30px, 4.4vw, 46px); line-height: 1.06; letter-spacing: -.035em; font-weight: 760; margin-bottom: 14px; text-wrap: balance; }
 .scenes { display: grid; gap: 44px; margin-top: 30px; }
 .scene > div { min-height: 250px; border-radius: 26px; padding: 26px; display: grid; align-content: center; margin-bottom: 20px; }
@@ -36,7 +36,7 @@
 .faq summary::after { content: "+"; font-size: 26px; font-weight: 400; color: var(--soft); } .faq [open] summary::after { content: "–"; }
 .faq p { padding-bottom: 22px; color: var(--soft); max-width: 62ch; }
 .end { padding-bottom: 96px; } .end .btn { margin-top: 10px; }
-.foot { border-top: 1px solid var(--line); padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); display: flex; gap: 20px; justify-content: center; color: var(--soft); } .foot a { color: inherit; }
+.foot { border-top: 1px solid var(--line); padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); display: flex; gap: 20px; justify-content: center; color: var(--soft); } .foot a { color: inherit; padding: 10px 6px; margin: -10px 0; }
 @media (max-width: 479px) { .hide-s { display: none; } }
 @media (min-width: 720px) { .names-form { grid-template-columns: 1fr auto 1fr auto; } .names-form .btn { grid-column: auto; } }
 @media (min-width: 860px) { .scenes { grid-template-columns: repeat(3, 1fr); gap: 24px; } .plans { grid-template-columns: repeat(3, 1fr); } .plan > p:not(.cost) { min-height: 3em; } .hero { padding-top: 56px; } .block { padding: 76px 20px; } }
