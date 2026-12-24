@@ -1,260 +1,75 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <title>Julian & Elena | Wedding Invitation</title>
-    <meta name="description" content="You are cordially invited to celebrate the wedding of Julian & Elena.">
-    <meta name="theme-color" content="#d4af37">
-
-    <!-- Open Graph -->
-    <meta property="og:title" content="Julian & Elena | Wedding Invitation">
-    <meta property="og:description" content="Join us for our special day. RSVP inside.">
+    <script>
+        // Invitations sent before this page existed point here with ?e=. Take those guests to their card.
+        if (new URLSearchParams(location.search).has('e')) location.replace('invite.html' + location.search);
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Wedding RSVP: digital wedding invitations for Malaysia</title>
+    <meta name="description" content="Make a digital wedding card, send it on WhatsApp and see who’s coming. In English, Malay and Chinese. Free for your first 15 invitations.">
+    <meta name="theme-color" content="#ffffff">
+    <link rel="canonical" href="https://isaacjana.github.io/weddingRvsp/">
+    <meta property="og:title" content="Wedding RSVP: digital wedding invitations">
+    <meta property="og:description" content="Make a card, send it on WhatsApp and see who’s coming.">
     <meta property="og:type" content="website">
-    <meta property="og:image" content="assets/og-image.jpg">
-
-    <!-- Favicon -->
-    <link rel="icon" type="image/svg+xml"
-        href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💍</text></svg>">
-
-    <!-- Preconnect to external resources -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
-    <!-- Styles -->
-    <link rel="stylesheet" href="css/variables.css">
-    <link rel="stylesheet" href="css/base.css">
-    <link rel="stylesheet" href="css/components.css">
-    <link rel="stylesheet" href="css/wedding.css">
-
-    <!-- External Scripts -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js" defer></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js" defer></script>
+    <meta property="og:url" content="https://isaacjana.github.io/weddingRvsp/">
+    <meta property="og:image" content="https://isaacjana.github.io/weddingRvsp/assets/share.jpg">
+    <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/cards.css">
+    <link rel="stylesheet" href="css/app.css">
+    <link rel="stylesheet" href="css/home.css">
+    <script type="module" src="js/home.js"></script>
 </head>
-
 <body>
-    <!-- Custom Cursor -->
-    <div class="cursor"></div>
-    <div class="cursor-follower"></div>
+    <header class="bar">
+        <a class="brand" href="./"><img src="assets/icon.svg" alt="" width="36" height="36">Wedding RSVP</a>
+        <nav><a class="hide-s" href="#prices">Prices</a><a href="studio.html">Sign in</a></nav>
+    </header>
+    <main>
+        <section class="hero">
+            <h1>Send the invitation. See who’s coming.</h1>
+            <p class="sub">Make your wedding card, share it on WhatsApp, and let the replies count themselves.</p>
+            <form id="names" class="names-form">
+                <label><span>Your names</span><input name="a" maxlength="40" placeholder="Aiman" autocomplete="off"></label>
+                <b aria-hidden="true">&amp;</b>
+                <label><span class="sr">Your partner’s name</span><input name="b" maxlength="40" placeholder="Sofia" autocomplete="off"></label>
+                <button class="btn big">Make our card</button>
+            </form>
+            <p class="hint">Free for 15 invitations. <a href="studio.html?demo">Look around the demo</a> first if you like.</p>
+        </section>
+        <div class="strip" id="strip" tabindex="0" role="region" aria-label="Card designs"></div>
 
-    <!-- Background Effects -->
-    <div class="grain-overlay"></div>
-    <div class="ambient-glow"></div>
-    <div class="particles-container" id="particles"></div>
-
-    <!-- Toast Container -->
-    <div id="toast-container" aria-live="polite"></div>
-
-    <!-- Loader -->
-    <div id="loader" role="status" aria-label="Loading">
-        <div class="loader-logo serif">J & E</div>
-        <div class="loader-line"></div>
-    </div>
-
-    <!-- Main Content -->
-    <div class="app-container" id="main-content" style="opacity: 0; display: none;">
-
-        <!-- Hero Section -->
-        <section class="hero" id="home">
-            <div class="hero-content">
-                <p class="subtitle fade-up">THE WEDDING OF</p>
-                <h1 id="display-names" class="serif fade-up">Julian & Elena</h1>
-                <p id="display-date" class="date fade-up">Saturday, June 20, 2026</p>
-                <p id="display-venue" class="fade-up"
-                    style="margin-bottom: 3rem; font-weight: 400; letter-spacing: 0.3em; opacity: 0.7; font-size: 0.85rem; text-transform: uppercase;">
-                    SINGAPORE
-                </p>
-                <button class="btn btn-primary fade-up" id="btn-join-celebration" aria-label="Scroll to RSVP section">
-                    <span>💌</span> Join Our Celebration
-                </button>
+        <section class="block how">
+            <h2>From sent to seated</h2>
+            <div class="scenes">
+                <div class="scene"><div class="wa"><p>Hi Aunty Rose, we’re getting married! You’re invited to the wedding of Aiman &amp; Sofia.</p><p>Open your invitation and let us know if you can come:<br><u>…/invite.html?e=aiman-sofia</u></p></div>
+                    <h3>Send it on WhatsApp</h3><p>Paste your guest list once. Each family gets a message with their own link, written for you.</p></div>
+                <div class="scene"><div class="mini"><b class="q">Will you be there?</b><span class="opt on"><i></i>Yes, we’ll be there</span><span class="opt"><i></i>Sorry, can’t make it</span></div>
+                    <h3>Guests reply in two taps</h3><p>No app and no account. They choose how many are coming, note any food needs and leave you a message.</p></div>
+                <div class="scene"><div class="mini"><span class="soft">Checked in</span><b class="who">Aunty Rose</b><b class="tbl">Table 1</b><span class="soft">2 expected, no seafood</span></div>
+                    <h3>Welcome them by name</h3><p>At the door, scan the QR on their card to see their party size and table. Any phone will do.</p></div>
             </div>
         </section>
 
-        <!-- Quote Section -->
-        <section class="quote-section">
-            <div class="container text-center">
-                <p id="display-quote" class="serif quote-text fade-up">
-                    "Once in a while, right in the middle of an ordinary life, love gives us a fairytale."
-                </p>
-            </div>
+        <section class="block" id="prices">
+            <h2>Pay once per wedding</h2>
+            <p class="soft">Start free. Upgrade only when you’re ready to invite everyone.</p>
+            <div class="plans" id="plans"></div>
         </section>
 
-        <!-- Location Section -->
-        <section id="location">
-            <div class="container">
-                <h2 class="serif text-center fade-up"
-                    style="font-size: clamp(2.5rem, 5vw, 3.5rem); margin-bottom: 4rem; color: var(--primary);">
-                    Ceremony & Reception
-                </h2>
-                <div style="max-width: 900px; margin: 0 auto;">
-                    <div class="client-card fade-up" style="text-align: center;">
-                        <div
-                            style="display: flex; align-items: center; justify-content: center; gap: 0.75rem; margin-bottom: 1.5rem;">
-                            <span style="font-size: 1.5rem;">📍</span>
-                            <h3 class="serif" style="font-size: 1.8rem; color: var(--primary);">The Venue</h3>
-                        </div>
-                        <p id="venue-details"
-                            style="margin-bottom: 1rem; font-size: 1.05rem; color: var(--text-muted); line-height: 1.8;">
-                        </p>
-                        <p id="venue-address"
-                            style="font-weight: 600; color: var(--text-main); margin-bottom: 2.5rem; font-size: 1.1rem;">
-                        </p>
-
-                        <div id="map-container"
-                            style="height: 350px; border-radius: var(--radius-lg); overflow: hidden; margin-bottom: 2.5rem; border: 1px solid var(--glass-border); position: relative;">
-                            <div class="skeleton" style="width: 100%; height: 100%; position: absolute;"></div>
-                        </div>
-
-                        <a id="btn-directions" href="#" target="_blank" rel="noopener noreferrer"
-                            class="btn btn-outline">
-                            <span>🗺️</span> Open in Google Maps
-                        </a>
-                    </div>
-                </div>
-            </div>
+        <section class="block faq">
+            <h2>Questions</h2>
+            <details><summary>Do my guests need an app?</summary><p>No. The card opens in their phone’s browser, and they can reply without signing up.</p></details>
+            <details><summary>Can I change the card after sending it?</summary><p>Yes, as often as you like. The link stays the same and guests always see the latest version.</p></details>
+            <details><summary>Which languages can the card use?</summary><p>English, Bahasa Melayu and Chinese. You choose the main one, and guests can switch. Your own words, like the quote and notes, stay as you typed them.</p></details>
+            <details><summary>Can my partner or planner help?</summary><p>Yes. Send them a partner link from your wedding’s home page and they can edit the card and guest list with their own Google account.</p></details>
+            <details><summary>Who can see my guest list?</summary><p>You, anyone you give a partner link to, and the person who runs Wedding RSVP. Guests see only their own invitation.</p></details>
+            <details><summary>How do I pay?</summary><p>Choose a plan inside the studio and it shows you how to pay. Your plan turns on once the payment is confirmed.</p></details>
         </section>
-
-        <!-- Details Section -->
-        <section id="details"
-            style="background: var(--surface-light); border-top: 1px solid var(--glass-border); border-bottom: 1px solid var(--glass-border);">
-
-            <!-- Gift Registry -->
-            <div id="registry-section" class="container text-center fade-up"
-                style="margin-bottom: 5rem; display: none;">
-                <div
-                    style="display: flex; align-items: center; justify-content: center; gap: 0.75rem; margin-bottom: 1.5rem;">
-                    <span style="font-size: 1.5rem;">🎁</span>
-                    <h2 class="serif" style="font-size: 2.5rem; color: var(--primary);">Gift Registry</h2>
-                </div>
-                <p
-                    style="color: var(--text-muted); margin-bottom: 2.5rem; max-width: 550px; margin-left: auto; margin-right: auto; line-height: 1.9; font-size: 1rem;">
-                    Your presence is our greatest gift. Should you wish to honor us with a gift, we have a curated
-                    registry here.
-                </p>
-                <a id="display-registry" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
-                    View Full Registry
-                </a>
-            </div>
-
-            <!-- Accommodation -->
-            <div id="accommodation-section" class="container text-center fade-up" style="display: none;">
-                <div
-                    style="display: flex; align-items: center; justify-content: center; gap: 0.75rem; margin-bottom: 1.5rem;">
-                    <span style="font-size: 1.5rem;">🏨</span>
-                    <h2 class="serif" style="font-size: 2.5rem; color: var(--primary);">Accommodation</h2>
-                </div>
-                <p id="display-accommodation"
-                    style="color: var(--text-muted); max-width: 650px; margin: 0 auto; line-height: 2; font-size: 1.05rem;">
-                </p>
-            </div>
-        </section>
-
-        <!-- RSVP Section -->
-        <section id="rsvp">
-            <div class="container">
-                <div class="rsvp-card fade-up">
-                    <h2 class="serif text-center"
-                        style="font-size: clamp(3rem, 6vw, 4rem); margin-bottom: 3rem; color: var(--primary);">
-                        R.S.V.P
-                    </h2>
-
-                    <!-- Guest Authentication -->
-                    <div id="guest-auth" style="display: none; text-align: center;">
-                        <p
-                            style="color: var(--text-muted); margin-bottom: 2.5rem; font-style: italic; font-size: 1rem;">
-                            Kindly verify your invitation code found on your physical invite.
-                        </p>
-                        <div style="display: flex; flex-direction: column; align-items: center; gap: 2rem;">
-                            <div class="form-group" style="margin-bottom: 0; width: 100%; max-width: 280px;">
-                                <input type="text" id="auth-code" maxlength="4" placeholder="• • • •" autocomplete="off"
-                                    inputmode="numeric" pattern="[0-9]*" aria-label="Enter your 4-digit invitation code"
-                                    style="text-align: center; font-size: 2.5rem; letter-spacing: 1rem; padding: 1.25rem; font-family: 'SF Mono', Monaco, monospace; color: var(--primary);">
-                            </div>
-                            <button id="btn-verify" class="btn btn-primary" style="padding: 1.1rem 3.5rem;">
-                                <span>🔓</span> Unlock Invitation
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- RSVP Form -->
-                    <form id="rsvp-form" style="display: none;" novalidate>
-                        <div class="form-group">
-                            <label for="guest-name">Full Name</label>
-                            <input type="text" id="guest-name" required placeholder="Your full name"
-                                autocomplete="name">
-                        </div>
-
-                        <div class="meta-grid" style="margin: 0 0 2rem 0;">
-                            <div class="form-group" style="margin-bottom: 0;">
-                                <label for="attendance">Will you attend?</label>
-                                <select id="attendance" required>
-                                    <option value="attending">Accept with Pleasure</option>
-                                    <option value="declined">Decline with Regret</option>
-                                </select>
-                            </div>
-                            <div class="form-group" style="margin-bottom: 0;">
-                                <label for="guest-count">Total Guests</label>
-                                <input type="number" id="guest-count" value="1" min="1" max="10" inputmode="numeric">
-                            </div>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="dietary">Dietary Restrictions</label>
-                            <textarea id="dietary" rows="2"
-                                placeholder="Ex: Nut allergy, Vegetarian, Halal..."></textarea>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="guest-message">Message for the Couple</label>
-                            <textarea id="guest-message" rows="3" placeholder="Share a wish or a note..."></textarea>
-                        </div>
-
-                        <button type="submit" class="btn btn-primary" id="btn-submit-rsvp"
-                            style="width: 100%; margin-top: 1.5rem;">
-                            <span>✨</span> Celebrate with Us
-                        </button>
-                    </form>
-
-                    <!-- Success State -->
-                    <div id="rsvp-success" style="display: none; text-align: center; padding: 2rem 0;">
-                        <div style="font-size: 4rem; margin-bottom: 1.5rem;">🥂</div>
-                        <h3 class="serif" style="color: var(--primary); font-size: 2rem; margin-bottom: 1rem;">Thank
-                            You!</h3>
-                        <p id="success-message" style="color: var(--text-muted); font-size: 1.1rem;"></p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Countdown Timer -->
-            <div class="countdown-container fade-up" id="countdown">
-                <div class="countdown-box">
-                    <span class="countdown-val serif" id="days">00</span>
-                    <span class="countdown-label">Days</span>
-                </div>
-                <div class="countdown-box">
-                    <span class="countdown-val serif" id="hours">00</span>
-                    <span class="countdown-label">Hours</span>
-                </div>
-                <div class="countdown-box">
-                    <span class="countdown-val serif" id="mins">00</span>
-                    <span class="countdown-label">Minutes</span>
-                </div>
-            </div>
-        </section>
-
-        <!-- Footer -->
-        <footer>
-            <div class="serif initials" id="display-initials">J & E</div>
-            <p class="tagline">Thank you for being part of our story</p>
-        </footer>
-    </div>
-
-    <!-- Scripts -->
-    <script type="module" src="js/wedding/weddingApp.js"></script>
+        <section class="block end"><h2>Your card is a few minutes away</h2><a class="btn big" href="studio.html#/new">Make our card</a></section>
+    </main>
+    <footer class="foot"><span>Wedding RSVP</span><a href="studio.html?demo">Demo</a><a href="studio.html">Studio</a></footer>
 </body>
-
 </html>
