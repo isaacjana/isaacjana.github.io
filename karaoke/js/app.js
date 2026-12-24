@@ -1,0 +1,524 @@
+import {
+    extractID, newCode, cleanCode, uid, orderQueue, waits, waitLabel, position, clock,
+    searchSongs, parseImport, singerKey,
+} from './logic.js';
+import { lookup, lookupMany, searchYouTube, karaokeTerm } from './youtube.js';
+import { cloudRoom, soloRoom, NEW_SESSION } from './store.js';
+import { createStage } from './stage.js';
+import { $, el, toast, float, syncList } from './ui.js';
+
+// Let people join with just a name. Before turning this on, switch on "Anonymous" under
+// Firebase console > Authentication > Sign-in method, and check your Firestore rules:
+// guests count as signed in for every app that shares this Firebase project.
+const GUEST_JOIN = false;
+const OWNER_EMAIL = 'isaacjana.h@gmail.com';
+const PARTY_HOURS = 12;
+
+const params = new URLSearchParams(location.search);
+const saved = {
+    get(k, d = null) { try { return JSON.parse(localStorage.getItem('mk-' + k)) ?? d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('mk-' + k, JSON.stringify(v)); } catch (e) { /* private mode */ } },
+};
+
+let fb = null, me = null, isAdmin = false;
+let room = null, stage = null, mode = 'welcome';
+let S = {}, Q = [], loaded = false, unwatch = null;
+
+const isHost = () => mode !== 'phone' || isAdmin || (me && S.hostUid === me.uid);
+const isMine = (it) => mode === 'solo' || (me && it?.userId === me.uid);
+const tvOn = () => S.hostSeen && Date.now() - S.hostSeen < 150e3;
+const oops = (msg) => (e) => { console.error(e); toast(msg, { error: true }); };
+
+// ---------- getting in ----------
+const inviteCode = cleanCode(params.get('join'));
+let inFlight = false;
+
+async function boot() {
+    if (params.has('solo')) return enter(soloRoom(), 'solo');
+
+    if (inviteCode) showInvite();
+    else $('#code').value = saved.get('last', {}).at > Date.now() - PARTY_HOURS * 3600e3 ? saved.get('last').code : '';
+    $('#btn-guest').hidden = !GUEST_JOIN;
+    busy(true);
+    try { fb = await import('./firebase.js'); }
+    catch (e) { busy(false); return oops('Couldn’t reach the party server. You can still use just this device.')(e); }
+
+    let first = true;
+    fb.onAuthStateChanged(fb.auth, async (user) => {
+        me = user;
+        $('#signin-note').hidden = !!user;
+        if (!first) return;
+        first = false;
+        busy(false);
+        // A scanned invite or a refreshed page goes straight in
+        if (!user) return;
+        if (params.get('tv')) attempt(() => host(cleanCode(params.get('tv'))));
+        else if (inviteCode) attempt(() => join(inviteCode));
+    });
+}
+
+function showInvite() {
+    $('#invite').hidden = $('#btn-other-code').hidden = false;
+    $('#invite-code').textContent = inviteCode;
+    $('#code').value = inviteCode;
+    $('#code-field').hidden = $('#other-ways').hidden = true;
+}
+
+function busy(on) { for (const id of ['btn-join', 'btn-host', 'btn-guest']) $('#' + id).disabled = on; }
+
+async function attempt(fn) {
+    if (inFlight) return;
+    inFlight = true; busy(true);
+    try { await fn(); }
+    catch (e) {
+        if (['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(e.code)) return;
+        if (!e.friendly) console.error(e);
+        toast(e.friendly || {
+            'auth/popup-blocked': 'The sign-in window was blocked. Allow pop-ups for this site and try again.',
+            'auth/operation-not-supported-in-this-environment': 'Sign-in doesn’t work inside this app. Open the link in Safari or Chrome.',
+            'auth/admin-restricted-operation': 'Joining without an account isn’t switched on. Use Google instead.',
+            'auth/operation-not-allowed': 'Joining without an account isn’t switched on. Use Google instead.',
+            'permission-denied': 'This account isn’t allowed into the party.',
+        }[e.code] || 'That didn’t work. Check the connection and try again.', { error: true });
+    } finally { inFlight = false; busy(false); }
+}
+const friendly = (text) => Object.assign(new Error(text), { friendly: text });
+
+async function signIn(guest) {
+    if (me) return;
+    const cred = guest ? await fb.signInAnonymously(fb.auth) : await fb.signInWithPopup(fb.auth, new fb.GoogleAuthProvider());
+    me = cred.user;
+}
+
+async function join(code) {
+    if (!code) throw friendly('Type the party code shown on the TV.');
+    const r = cloudRoom(fb, code);
+    if (!await r.get()) throw friendly(`No party called ${code}. Check the code on the TV.`);
+    await loadAdmin();
+    enter(r, 'phone');
+}
+
+const tabId = (() => { try { return sessionStorage.mkTab ||= uid(); } catch (e) { return uid(); } })();
+
+async function host(code) {
+    let old = null;
+    if (code) old = await cloudRoom(fb, code).get();
+    else for (let i = 0; i < 6; i++) { code = newCode(); old = await cloudRoom(fb, code).get(); if (!old) break; }
+    await loadAdmin();
+    const live = old?.hostSeen && Date.now() - old.hostSeen < PARTY_HOURS * 3600e3;
+    if (live && old.hostUid && old.hostUid !== me.uid && !isAdmin) throw friendly(`Someone else is hosting ${code}. Join it instead, or start a new party.`);
+    const r = cloudRoom(fb, code);
+    await r.create({ ...(live ? {} : NEW_SESSION), hostUid: live ? old.hostUid : me.uid, hostId: tabId, hostSeen: Date.now() });
+    enter(r, 'tv');
+}
+
+async function loadAdmin() {
+    try { isAdmin = !!(await fb.getDoc(fb.doc(fb.db, 'users', me.uid))).data()?.isAdmin; } catch (e) { console.warn(e); }
+}
+
+function enter(r, m) {
+    room = r; mode = m;
+    document.body.dataset.mode = m;
+    $('#panel').hidden = false;
+    $('#stage').hidden = m === 'phone';
+    if (r.code) {
+        history.replaceState(null, '', `?${m === 'tv' ? 'tv' : 'join'}=${r.code}`);
+        saved.set('last', { code: r.code, at: Date.now() });
+    }
+    const url = r.code && `${location.origin}${location.pathname}?join=${r.code}`;
+    $('#room-code').textContent = r.code || 'This device';
+    $('#lobby-code').textContent = r.code || '';
+    $('#lobby-url').textContent = `or go to ${location.host}${location.pathname.replace(/index\.html$|\/$/g, '')}`;
+    if (m === 'tv') for (const [sel, size] of [['#qr-big', 420], ['#qr-small', 160]]) new QRCode($(sel), { text: url, width: size, height: size, correctLevel: QRCode.CorrectLevel.M });
+    $('#singer').value = saved.get('singer') || me?.displayName?.split(' ')[0] || '';
+    $('#btn-paste').hidden = !navigator.clipboard?.readText;
+    $('#m-library').hidden = !isAdmin;
+    $('#m-admin').hidden = isAdmin || !me || me.email !== OWNER_EMAIL;
+    $('#m-leave').textContent = m === 'phone' ? 'Leave the party' : m === 'solo' ? 'Close' : 'Close this screen';
+    $('#menu-title').textContent = m === 'solo' ? 'Settings' : 'Party settings';
+    if (m !== 'phone') stage = createStage({ room: r, hostId: tabId, onTakenOver: takenOver, onOrder: () => render() });
+
+    unwatch = r.watch({
+        onSession(s) {
+            const first = !loaded; loaded = true;
+            stage?.onSession(s);
+            if (mode === 'moved') return;
+            const prev = S; S = s;
+            if (mode === 'phone') phoneEvents(prev, first);
+            render();
+        },
+        onQueue(q) { Q = q; stage?.onQueue(q); render(); },
+        onError(e) {
+            console.error(e);
+            toast(e.code === 'permission-denied' ? 'This account isn’t allowed into the party.' : 'Lost the connection to the party. Reload to reconnect.', { error: true, stay: true });
+        },
+    });
+    render();
+    // Fetch the library early so search answers instantly
+    if (!r.solo) library();
+}
+
+function takenOver() {
+    stage = null; mode = 'moved';
+    unwatch?.();
+    document.body.dataset.mode = mode;
+    document.body.replaceChildren(el('main', { class: 'moved' },
+        el('h2', {}, 'The party moved to another screen'),
+        el('button', { class: 'btn main', type: 'button', onclick: () => location.reload() }, 'Bring it back here'),
+        el('a', { class: 'quiet', href: './' }, 'Leave')));
+}
+
+$('#join-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const code = cleanCode($('#code').value);
+    if (!code) { $('#code').focus(); return toast('Type the party code shown on the TV.', { error: true }); }
+    attempt(async () => { await signIn(); await join(code); });
+});
+$('#btn-guest').addEventListener('click', () => attempt(async () => { await signIn(true); await join(cleanCode($('#code').value)); }));
+$('#btn-host').addEventListener('click', () => attempt(async () => { await signIn(); await host(cleanCode(params.get('tv'))); }));
+$('#btn-other-code').addEventListener('click', () => { location.href = './'; });
+
+// ---------- drawing ----------
+function view() {
+    if (stage) { const v = stage.view(); if (v.session) return v; }
+    const playing = S.status === 'playing' && S.now;
+    const dur = S.play?.dur || S.now?.dur || 0;
+    return { session: S, order: orderQueue(Q, S), remaining: playing ? Math.max(0, dur - position(S.play)) : 0 };
+}
+
+function render() {
+    const { session, order, remaining } = view();
+    const start = waits(order, remaining);
+
+    $('#queue-title').textContent = order.length ? `Queue, ${order.length} ${order.length === 1 ? 'song' : 'songs'}` : 'Queue';
+    $('#queue-empty').hidden = order.length > 0 || !loaded;
+    syncList($('#queue'), order, (s) => s.id, queueRow, (li, s, i) => {
+        li.classList.toggle('mine', mode !== 'solo' && isMine(s));
+        $('.when', li).textContent = waitLabel(start[i], i);
+        $('.bump', li).hidden = !isHost() || i === 0;
+        $('.del', li).hidden = !(isMine(s) || isHost());
+    });
+
+    $('#tv-status').textContent = mode === 'phone' ? (!loaded ? 'Connecting…' : tvOn() ? '' : 'The TV is off') : '';
+    $('#tv-status').classList.toggle('off', loaded && !tvOn());
+    const canPause = session.now && (isHost() || isMine(session.now));
+    $('#c-resume').hidden = !(mode === 'phone' && session.held && isHost());
+    if (mode === 'phone') {
+        $('#react').hidden = !session.now;
+        $('#now-controls').hidden = !canPause || session.status !== 'playing';
+        renderNow(order);
+    }
+    if ($('#menu').open) syncMenu();
+}
+
+function renderNow(order = view().order) {
+    const n = S.now, next = order[0];
+    const between = S.status === 'between' && next;
+    $('#now-card').hidden = !(n || between || S.held);
+    const who = (it) => (isMine(it) ? 'You' : it.userName);
+    $('#now-label').textContent = S.held ? 'On a break' : between ? 'Up next' : n ? `${who(n)}${S.status === 'voting' ? ' just sang' : isMine(n) ? '’re singing' : ' is singing'}` : '';
+    const title = $('#now-title');
+    title.textContent = S.held ? 'Songs stay in the queue' : n?.name || (between ? `${next.name}` : '');
+    const dur = S.play?.dur || 0, p = position(S.play);
+    title.style.setProperty('--p', n && dur ? `${(p / dur) * 100}%` : S.status === 'voting' ? '100%' : '0%');
+    $('#now-time').textContent = n && dur ? `${clock(p)} / ${clock(dur)}${S.play.state === 'paused' ? ', paused' : ''}` : '';
+    const paused = S.play?.state === 'paused';
+    $('#c-pause').dataset.icon = paused ? 'play' : 'pause';
+    $('#c-pause').setAttribute('aria-label', paused ? 'Play' : 'Pause');
+
+    const up = !S.held && next && me && next.userId === me.uid;
+    const text = !up ? '' : between ? `You’re up, ${next.userName}!` : n ? `You’re next, ${next.userName}. Get ready.` : '';
+    const box = $('#your-turn');
+    if (text && box.textContent !== text) navigator.vibrate?.(between ? [120, 80, 120] : 80);
+    box.textContent = text; box.hidden = !text;
+}
+
+function queueRow(s) {
+    return el('li', {},
+        el('img', { class: 'thumb', src: `https://i.ytimg.com/vi/${encodeURIComponent(s.videoId)}/mqdefault.jpg`, alt: '', loading: 'lazy' }),
+        el('div', { class: 'song' }, el('b', {}, s.name), el('p', { class: 'small meta' }, s.userName && el('span', { class: 'who' }, s.userName), el('span', { class: 'when' }))),
+        el('button', { class: 'ico bump', type: 'button', 'data-icon': 'up', 'aria-label': `Play ${s.name} next`, onclick: () => room.bump(s.id).catch(oops('Couldn’t move that song.')) }),
+        el('button', { class: 'ico del', type: 'button', 'data-icon': 'close', 'aria-label': `Remove ${s.name}`, onclick: () => removeSong(s) }));
+}
+
+function removeSong(s) {
+    room.remove(s.id).catch(oops('Couldn’t remove that song.'));
+    toast('Removed', { action: 'Undo', onAction: () => room.restore(s).catch(oops('Couldn’t put it back.')) });
+}
+
+// ---------- phone: things that happen on the TV ----------
+let ratedSong = null, seenNotice = null, seenFinal = null;
+function phoneEvents(prev, first) {
+    if (S.notice?.id !== seenNotice) {
+        seenNotice = S.notice?.id;
+        if (!first && S.notice && S.notice.to === me?.uid) toast(S.notice.text, { error: true });
+    }
+    const top = S.scores?.reduce((a, b) => (b.at > (a?.at || 0) ? b : a), null);
+    if (top?.at !== seenFinal) { seenFinal = top?.at; if (!first && top) toast(`${top.name} scored ${top.score.toFixed(1)}`); }
+
+    const dlg = $('#rate');
+    const ask = S.status === 'voting' && S.now && !isMine(S.now) && ratedSong !== S.now.id && !S.votes?.[me.uid];
+    if (ask && !dlg.open) {
+        document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+        $('#rate-title').textContent = `How was ${S.now.userName}?`;
+        $('#rate-song').textContent = S.now.name;
+        document.querySelectorAll('#rate-stars button').forEach((b) => b.classList.remove('on'));
+        dlg.showModal();
+    } else if (S.status !== 'voting' && dlg.open) dlg.close();
+}
+$('#rate-stars').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || !S.now) return;
+    const all = [...e.currentTarget.children], n = all.indexOf(b) + 1;
+    all.forEach((x, i) => x.classList.toggle('on', i < n));
+    ratedSong = S.now.id;
+    room.update({ [`votes.${me.uid}`]: n }).catch(oops('Your rating didn’t send.'));
+    setTimeout(() => $('#rate').close(), 350);
+});
+$('#rate').addEventListener('close', () => { ratedSong = S.now?.id ?? ratedSong; });
+$('#rate-skip').addEventListener('click', () => $('#rate').close());
+
+// Taps are gathered up and sent together, so mashing the button stays one small write
+let taps = {}, tapTimer = 0;
+$('#react').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const emoji = b.textContent;
+    float($('#panel'), emoji);
+    taps[emoji] = (taps[emoji] || 0) + 1;
+    tapTimer ||= setTimeout(() => {
+        const send = taps; taps = {}; tapTimer = 0;
+        room.update({ [`reactions.${me.uid}`]: { id: uid(), e: send } }).catch((err) => console.warn(err));
+    }, 700);
+});
+
+// ---------- controls ----------
+function command(type) {
+    const song = S.now?.id || null;
+    if (stage) return stage.run(type, song);
+    if (!tvOn()) toast('The TV is off, so nothing will happen yet.', { error: true });
+    room.update({ command: { id: uid(), type, song } }).catch(oops('That didn’t reach the TV.'));
+}
+$('#c-pause').addEventListener('click', () => command(S.play?.state === 'paused' ? 'play' : 'pause'));
+$('#c-restart').addEventListener('click', () => command('restart'));
+$('#c-skip').addEventListener('click', () => command('skip'));
+$('#c-resume').addEventListener('click', () => command('resume'));
+
+$('#btn-full').addEventListener('click', () => {
+    const d = document.documentElement;
+    if (document.fullscreenElement) return document.exitFullscreen();
+    document.body.classList.add('no-panel');
+    (d.requestFullscreen || d.webkitRequestFullscreen)?.call(d)?.catch?.(() => {});
+});
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) document.body.classList.remove('no-panel'); });
+$('#btn-panel').addEventListener('click', () => document.body.classList.toggle('no-panel'));
+
+// ---------- finding and adding songs ----------
+let LIB = null, libPromise = null;
+const LIB_MAX = 1500;
+function library(force) {
+    if (room.solo) return Promise.resolve(LIB = []);
+    const c = saved.get('lib');
+    if (!force && c && Date.now() - c.at < 12 * 3600e3) return Promise.resolve(LIB = c.songs);
+    if (!libPromise || force) {
+        libPromise = fb.getDocs(fb.query(fb.collection(fb.db, 'songs'), fb.limit(LIB_MAX))).then((snap) => {
+            LIB = snap.docs.map((d) => { const s = d.data(); return { id: d.id, title: String(s.title || ''), artist: String(s.artist || ''), videoId: s.videoId, dur: s.dur || 0 }; })
+                .filter((s) => /^[\w-]{11}$/.test(s.videoId || ''));
+            saved.set('lib', { at: Date.now(), songs: LIB });
+            return LIB;
+        }).catch((e) => { console.warn(e); libPromise = null; return LIB = LIB || c?.songs || []; });
+    }
+    return libPromise;
+}
+
+async function addSong(s) {
+    const name = $('#singer').value.trim();
+    if (!room.solo && !name) { $('#singer').focus(); toast('Add a name first, so the TV can call you up.', { error: true }); return false; }
+    const item = { name: s.title.slice(0, 200), videoId: s.videoId, dur: s.dur || 0, userName: room.solo ? '' : name, userId: me?.uid || '' };
+    if (view().order.some((q) => q.videoId === s.videoId && singerKey(q) === singerKey(item))) { toast('You already have that one in the queue.'); return false; }
+    // Shows up straight away; the write finishes in the background
+    room.add(item).catch(oops('Couldn’t add that song.'));
+    const mine = saved.get('mine', []).filter((m) => m.videoId !== s.videoId);
+    saved.set('mine', [{ title: s.title, artist: s.artist || '', videoId: s.videoId, dur: s.dur || 0 }, ...mine].slice(0, 30));
+    toast(`Added ${item.name}`);
+    return true;
+}
+
+const hit = (s) => el('li', {}, el('button', {
+    class: 'hit', type: 'button', 'aria-label': `Add ${s.title}`,
+    onclick: async (e) => { const b = e.currentTarget; b.disabled = true; if (await addSong(s)) clearSearch(); else b.disabled = false; },
+},
+    el('img', { class: 'thumb', src: `https://i.ytimg.com/vi/${encodeURIComponent(s.videoId)}/mqdefault.jpg`, alt: '', loading: 'lazy' }),
+    el('span', { class: 'song' }, el('b', {}, s.title), el('p', { class: 'small' }, [s.artist, s.dur && clock(s.dur)].filter(Boolean).join(', '))),
+    el('span', { class: 'add', 'aria-hidden': 'true' }, '+')));
+const group = (title, songs) => (songs.length ? el('div', {}, el('h2', {}, title), el('ul', {}, ...songs.map(hit))) : null);
+
+let searchSeq = 0;
+function show(...nodes) {
+    const list = nodes.filter(Boolean);
+    $('#results').replaceChildren(...list);
+    $('#results').hidden = !list.length;
+    $('#queue-wrap').hidden = list.length > 0;
+}
+function clearSearch() { searchSeq++; $('#q').value = ''; $('#q').blur(); show(); }
+
+function localHits(term) {
+    const mine = searchSongs(saved.get('mine', []), term, 4);
+    const have = new Set(mine.map((s) => s.videoId));
+    return [group('You’ve sung', mine), group('In the library', searchSongs(LIB || [], term).filter((s) => !have.has(s.videoId)))];
+}
+
+function onType() {
+    const text = $('#q').value.trim();
+    const seq = ++searchSeq;
+    if (!text) {
+        const mine = saved.get('mine', []).slice(0, 8);
+        return document.activeElement === $('#q') && mine.length ? show(group('You’ve sung', mine), backButton()) : show();
+    }
+    if (extractID(text)) return addLink(extractID(text), seq);
+    show(...localHits(text), el('button', { class: 'btn', type: 'submit', form: 'search-form' }, `Search YouTube for “${text}”`));
+}
+const backButton = () => el('button', { class: 'quiet', type: 'button', onclick: clearSearch }, 'Back to the queue');
+
+async function addLink(id, seq) {
+    show(el('p', { class: 'small' }, 'Checking that video…'));
+    const { song, error } = await lookup(id);
+    if (seq !== searchSeq) return;
+    show(error ? el('p', { role: 'alert' }, error) : group('Add this song', [song]), backButton());
+}
+
+async function searchOnline(text) {
+    const seq = ++searchSeq;
+    const local = localHits(text);
+    show(...local, el('p', { class: 'small', role: 'status' }, 'Searching YouTube…'));
+    const found = await searchYouTube(text);
+    if (seq !== searchSeq) return;
+    if (found?.length) return show(...local, group('On YouTube', found), backButton());
+    show(...local, el('div', {},
+        el('p', {}, found ? 'YouTube has nothing for that. Try fewer words.' : 'Search isn’t available here right now. Find the song on YouTube, copy its link, then paste it above.'),
+        el('br'),
+        el('a', { class: 'btn', target: '_blank', rel: 'noopener', href: `https://www.youtube.com/results?search_query=${encodeURIComponent(karaokeTerm(text))}` }, 'Open YouTube')), backButton());
+}
+
+$('#q').addEventListener('input', onType);
+$('#q').addEventListener('focus', () => { if (!$('#q').value) onType(); });
+$('#search-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = $('#q').value.trim();
+    if (document.activeElement === $('#singer')) return $('#singer').blur();
+    if (!text) return;
+    if (extractID(text)) onType(); else { $('#q').blur(); searchOnline(text); }
+});
+$('#btn-paste').addEventListener('click', async () => {
+    try {
+        const t = await navigator.clipboard.readText();
+        if (!extractID(t)) return toast('There’s no YouTube link on the clipboard.', { error: true });
+        $('#q').value = t.trim(); onType();
+    } catch (e) { $('#q').focus(); }
+});
+$('#singer').addEventListener('change', (e) => { e.target.value = e.target.value.trim(); saved.set('singer', e.target.value); });
+
+const CROWD_PLEASERS = [
+    ['fJ9rUzIMcZQ', 'Bohemian Rhapsody', 'Queen'], ['lDK9QqIzhwk', 'Livin’ on a Prayer', 'Bon Jovi'],
+    ['e-ORhEE9VVg', 'Blank Space', 'Taylor Swift'], ['1k8craCGpgs', 'Don’t Stop Believin’', 'Journey'],
+    ['4fndeDfaWCg', 'I Want It That Way', 'Backstreet Boys'], ['gGdGFtwCNBE', 'Mr. Brightside', 'The Killers'],
+    ['bo_efYhYU2A', 'Shallow', 'Lady Gaga and Bradley Cooper'], ['Zi_XLOBDo_Y', 'Billie Jean', 'Michael Jackson'],
+].map(([videoId, title, artist]) => ({ videoId, title, artist, dur: 0 }));
+$('#btn-lucky').addEventListener('click', async () => {
+    const lib = await library();
+    const from = lib.length ? lib : CROWD_PLEASERS;
+    addSong(from[Math.floor(Math.random() * from.length)]);
+});
+
+// ---------- settings ----------
+document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (e) => {
+    if (e.target === d || e.target.closest('[data-close]')) d.close();
+}));
+function syncMenu() {
+    const s = view().session;
+    $('#host-settings').hidden = !isHost();
+    if (document.activeElement !== $('#volume')) $('#volume').value = s.volume ?? 100;
+    $('#set-fair').checked = s.fair !== false;
+    $('#set-rate').checked = s.rate !== false;
+    $('#m-break').textContent = s.held ? 'End the break' : 'Take a break';
+}
+$('#btn-menu').addEventListener('click', () => { syncMenu(); $('#menu').showModal(); });
+const setting = (f) => room.update(f).catch(oops('Couldn’t save that setting.'));
+$('#set-fair').addEventListener('change', (e) => setting({ fair: e.target.checked }));
+$('#set-rate').addEventListener('change', (e) => setting({ rate: e.target.checked }));
+let volTimer;
+$('#volume').addEventListener('input', (e) => { clearTimeout(volTimer); volTimer = setTimeout(() => setting({ volume: +e.target.value }), 150); });
+$('#volume').addEventListener('change', (e) => e.target.blur());
+$('#m-break').addEventListener('click', () => { command(view().session.held ? 'resume' : 'break'); $('#menu').close(); });
+$('#m-invite').addEventListener('click', async () => {
+    const url = `${location.origin}${location.pathname}?join=${room.code}`;
+    try {
+        if (navigator.share) await navigator.share({ title: 'Munch Karaoke', text: `Join karaoke party ${room.code}`, url });
+        else { await navigator.clipboard.writeText(url); toast('Invite link copied'); }
+    } catch (e) { if (e.name !== 'AbortError') toast(url, { stay: true }); }
+});
+$('#m-leave').addEventListener('click', () => { saved.set('last', null); location.href = room.solo ? '../' : './'; });
+$('#m-signout').addEventListener('click', async () => { await fb.signOut(fb.auth); location.href = './'; });
+$('#m-admin').addEventListener('click', async () => {
+    try {
+        await fb.setDoc(fb.doc(fb.db, 'users', me.uid), { name: me.displayName, email: me.email, isAdmin: true }, { merge: true });
+        isAdmin = true; $('#m-admin').hidden = true; $('#m-library').hidden = false; render();
+        toast('You’re an admin now');
+    } catch (e) { oops('Couldn’t set up admin.')(e); }
+});
+
+// ---------- library (admins) ----------
+function drawLibrary() {
+    const term = $('#lib-q').value.trim(), all = LIB || [];
+    const list = term ? searchSongs(all, term, 200) : [...all].sort((a, b) => a.title.localeCompare(b.title)).slice(0, 200);
+    $('#lib-count').textContent = `${all.length} ${all.length === 1 ? 'song' : 'songs'}${list.length < all.length ? `, showing ${list.length}` : ''}`;
+    $('#lib-list').replaceChildren(...list.map((s) => el('li', {},
+        el('div', { class: 'song' }, el('b', {}, s.title), el('p', { class: 'small' }, s.artist)),
+        el('button', { class: 'ico', type: 'button', 'data-icon': 'close', 'aria-label': `Delete ${s.title}`, onclick: () => deleteFromLibrary(s) }))));
+}
+const songDoc = (s) => ({ title: s.title, artist: s.artist, videoId: s.videoId, dur: s.dur || 0, searchKey: s.title.toLowerCase() });
+const setLib = (songs) => { LIB = songs; saved.set('lib', { at: Date.now(), songs }); drawLibrary(); };
+function deleteFromLibrary(s) {
+    const ref = fb.doc(fb.db, 'songs', s.id);
+    fb.deleteDoc(ref).then(() => {
+        setLib(LIB.filter((x) => x.id !== s.id));
+        toast(`Deleted ${s.title}`, { action: 'Undo', onAction: () => fb.setDoc(ref, songDoc(s)).then(() => setLib([...LIB, s])).catch(oops('Couldn’t put it back.')) });
+    }).catch(oops('Couldn’t delete that song.'));
+}
+$('#m-library').addEventListener('click', async () => { $('#menu').close(); $('#library').showModal(); $('#lib-count').textContent = 'Loading…'; await library(true); drawLibrary(); });
+$('#lib-q').addEventListener('input', drawLibrary);
+$('#btn-import').addEventListener('click', async (e) => {
+    const btn = e.currentTarget, box = $('#import');
+    if (!box.value.trim()) return box.focus();
+    let parsed;
+    try { parsed = parseImport(box.value); } catch (err) { return toast('That JSON isn’t valid. Check for a missing comma or quote.', { error: true }); }
+    const have = new Set((LIB || []).map((s) => s.videoId));
+    const rows = parsed.good.filter((r) => !have.has(r.videoId));
+    if (!rows.length) return toast(parsed.good.length ? 'Those are all in the library already.' : 'No YouTube links found in that.', { error: true });
+    btn.disabled = true; btn.textContent = 'Checking…';
+    try {
+        const info = await lookupMany(rows.map((r) => r.videoId));
+        const add = [], unplayable = [];
+        for (const r of rows) {
+            let v = info?.get(r.videoId);
+            if (info && (!v || !v.embeddable)) { unplayable.push(r); continue; }
+            if (!info && !r.title) v = (await lookup(r.videoId)).song;
+            if (!v && !r.title) { unplayable.push(r); continue; }
+            add.push({ title: r.title || v.title, artist: r.artist || v?.artist || '', videoId: r.videoId, dur: v?.dur || 0 });
+        }
+        const col = fb.collection(fb.db, 'songs');
+        for (let i = 0; i < add.length; i += 400) {
+            const batch = fb.writeBatch(fb.db);
+            add.slice(i, i + 400).forEach((s) => { const ref = fb.doc(col); s.id = ref.id; batch.set(ref, songDoc(s)); });
+            await batch.commit();
+        }
+        setLib([...(LIB || []), ...add]);
+        // Leave anything that failed in the box, so it can be fixed
+        box.value = unplayable.map((r) => `${r.title} https://youtu.be/${r.videoId}`.trim()).join('\n');
+        toast(`Added ${add.length}${unplayable.length ? `. ${unplayable.length} can’t be played outside YouTube` : ''}`, { error: !add.length });
+    } catch (err) { oops('Couldn’t add those songs.')(err); }
+    btn.disabled = false; btn.textContent = 'Add to library';
+});
+
+setInterval(() => { if (mode === 'phone' && !document.hidden && S.status === 'playing') renderNow(); }, 1000);
+setInterval(() => { if (room && mode !== 'moved' && !document.hidden) render(); }, 15e3);
+
+boot();
