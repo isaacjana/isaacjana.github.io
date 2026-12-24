@@ -24,7 +24,7 @@
   ];
   const SEG = TAU / WEDGES.length;
   const PEGS = WEDGES.length * 2;
-  const SOUNDS = { cow: 'moo', pig: 'oink', cat: 'meow', dog: 'woof', sheep: 'baa', duck: 'quack', bird: 'tweet', frog: 'boing' };
+  const SOUNDS = { cow: 'moo', pig: 'oink', cat: 'meow', dog: 'woof', sheep: 'baa', duck: 'quack', bird: 'tweet', frog: 'ribbit' };
 
   let canvas, ctx, W = 0, H = 0, cx = 0, cy = 0, R = 100, raf = 0, last = 0;
   let angle = 0, omega = 0, spinning = false;

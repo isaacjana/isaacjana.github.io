@@ -154,9 +154,14 @@
   function stepDur() { return 60 / TEMPOS[tempoIdx] / 2; }
 
   function schedule() {
-    if (!playing) return;
+    if (!playing || document.hidden) return;
     const now = PR.audio.now();
-    if (nextTime < now - 0.3 || nextTime > now + 1.5) nextTime = now + 0.05;
+    if (nextTime < now - 0.3 || nextTime > now + 1.5) {
+      // the clock jumped (sound just started, or we were in the background):
+      // forget steps timed on the old clock or the glow would get stuck
+      nextTime = now + 0.05;
+      queue = [];
+    }
     while (nextTime < now + 0.12) {
       for (let r = 0; r < ROWS; r++) {
         const v = grid[step][r];

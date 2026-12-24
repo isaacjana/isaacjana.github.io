@@ -177,6 +177,41 @@
   const st = () => `stroke="${ink()}" stroke-width="5" ${S}`;
 
   const tiles = {
+    fish: () => tile('sky', 26,
+      `<path d="M22 138 q26 -14 52 0 t52 0 t52 0 L160 172 Q100 198 40 172Z" fill="${C('wood')}" ${st()}/>
+       <path d="M52 146 q-14 -22 0 -40 M64 148 q12 -16 2 -34" fill="none" stroke="${C('mint-d')}" stroke-width="8" ${S}/>
+       <path d="M136 92 L172 66 Q164 92 172 118Z" fill="${C('coral')}" ${st()}/>
+       <path d="${blob(104, 92, 44, 32, 5, 0.04)}" fill="${C('peach')}" ${st()}/>
+       <path d="M118 66 q14 26 0 52" fill="none" stroke="${C('coral')}" stroke-width="8" ${S}/>
+       <circle cx="82" cy="86" r="6" fill="${ink()}"/><path d="M68 102 q8 7 16 1" fill="none" stroke="${ink()}" stroke-width="4" ${S}/>
+       <circle cx="54" cy="56" r="8" fill="${C('paper')}" stroke="${ink()}" stroke-width="4"/><circle cx="70" cy="36" r="5" fill="${C('paper')}" stroke="${ink()}" stroke-width="3"/>`),
+    garden: () => {
+      let petals = '';
+      for (let i = 0; i < 9; i++) petals += `<ellipse cx="100" cy="42" rx="11" ry="19" fill="${C('butter-d')}" stroke="${ink()}" stroke-width="4" transform="rotate(${i * 40} 100 72)"/>`;
+      return tile('mint', 27,
+        `<path d="M100 90 V152" stroke="${C('sage-d')}" stroke-width="10" ${S}/>
+         <path d="M100 136 q-30 -24 -40 0 q18 14 40 0Z M100 128 q28 -26 40 -4 q-14 16 -40 4Z" fill="${C('sage')}" stroke="${ink()}" stroke-width="4" ${S}/>
+         <path d="M26 148 Q100 128 174 148 L160 174 Q100 196 40 174Z" fill="${C('wood-d')}" ${st()}/>
+         ${petals}<circle cx="100" cy="72" r="22" fill="${C('wood')}" ${st()}/>${faceSvg(100, 72, 14)}`);
+    },
+    kitchen: () => tile('peach', 28,
+      `<path d="M78 48 q-10 -12 0 -22 M104 44 q-10 -12 0 -22 M130 48 q-10 -12 0 -22" fill="none" stroke="${C('paper')}" stroke-width="7" ${S}/>
+       <path d="M38 96 h-14 M162 96 h14" stroke="${ink()}" stroke-width="12" ${S}/>
+       <path d="M42 78 H158 V130 Q156 162 124 162 H76 Q44 162 42 130Z" fill="${C('coral')}" ${st()}/>
+       <ellipse cx="100" cy="78" rx="58" ry="18" fill="${C('butter')}" ${st()}/>
+       <path d="M66 78 l18 -16 l8 14Z" fill="${C('peach-d')}" stroke="${ink()}" stroke-width="4" stroke-linejoin="round"/><circle cx="118" cy="74" r="10" fill="${C('mint-d')}" stroke="${ink()}" stroke-width="4"/>
+       ${faceSvg(100, 122, 22)}`),
+    monster: () => tile('lilac', 29,
+      `<path d="M74 58 L62 26 L92 48Z M126 58 L138 26 L108 48Z" fill="${C('butter')}" ${st()}/>
+       <path d="${blob(100, 108, 56, 60, 6, 0.05, 11)}" fill="${C('mint')}" ${st()}/>
+       <circle cx="100" cy="88" r="24" fill="#fff" ${st()}/><circle cx="104" cy="90" r="10" fill="${ink()}"/>
+       <path d="M70 126 Q100 158 130 126Z" fill="${C('coral-d')}" ${st()}/><path d="M82 127 l6 10 l6 -10Z M106 127 l6 10 l6 -10Z" fill="#fff" stroke="${ink()}" stroke-width="3" stroke-linejoin="round"/>`),
+    shapes: () => tile('butter', 30,
+      `<path d="${wrect(30, 48, 140, 108, 18, 5)}" fill="${C('wood')}" ${st()}/>
+       <circle cx="72" cy="86" r="22" fill="${C('wood-d')}" stroke="${ink()}" stroke-width="4"/>
+       <path d="M112 66 h36 v36 h-36Z" fill="${C('sky')}" ${st()}/>${faceSvg(130, 84, 12)}
+       <path d="M70 118 l24 28 h-48Z" fill="${C('mint')}" stroke="${ink()}" stroke-width="4" stroke-linejoin="round"/>
+       <g transform="rotate(12 134 138)"><path d="M134 112 l8 17 l18 2 l-13 13 l3 18 l-16 -9 l-16 9 l3 -18 l-13 -13 l18 -2Z" fill="${C('pink')}" ${st()}/></g>`),
     bubbles: () => tile('sky', 21,
       `<circle cx="78" cy="112" r="38" fill="${C('pink')}" opacity=".9" ${st()}/><circle cx="130" cy="78" r="28" fill="${C('butter')}" ${st()}/>
        <circle cx="138" cy="136" r="20" fill="${C('mint')}" ${st()}/><ellipse cx="64" cy="98" rx="9" ry="5" fill="#fff" transform="rotate(-40 64 98)"/>
@@ -253,6 +288,24 @@
     grown: () => `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="${C('cream-2')}"/><circle class="ring" cx="24" cy="24" r="20" fill="none" stroke="${C('ink')}" stroke-width="4" transform="rotate(-90 24 24)"/><circle cx="17" cy="24" r="3" fill="${C('ink-soft')}"/><circle cx="24" cy="24" r="3" fill="${C('ink-soft')}"/><circle cx="31" cy="24" r="3" fill="${C('ink-soft')}"/></svg>`
   };
 
+  // ---------- Bedtime scene (play timer) ----------
+  function sleepScene() {
+    const r = rng(12);
+    let s = '';
+    for (let i = 0; i < 46; i++) {
+      s += `<circle class="sleep-star" style="animation-delay:-${(r() * 4).toFixed(1)}s" cx="${(r() * 1600).toFixed(0)}" cy="${(r() * 900).toFixed(0)}" r="${(2 + r() * 4).toFixed(1)}" fill="${C('butter')}"/>`;
+    }
+    const cloud = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})" fill="${C('paper')}"><circle cx="-130" cy="8" r="52"/><circle cx="-52" cy="-26" r="76"/><circle cx="52" cy="-8" r="66"/><circle cx="134" cy="14" r="46"/><rect x="-170" y="6" width="340" height="54" rx="27"/></g>`;
+    return `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${s}
+      <g class="sleep-moon"><circle cx="800" cy="420" r="230" fill="${C('butter')}" opacity=".12"/>
+        <path d="${blob(800, 420, 170, 168, 4, 0.02, 12)}" fill="${C('butter')}" stroke="${ink()}" stroke-width="9"/>
+        <circle cx="700" cy="350" r="20" fill="${C('butter-d')}" opacity=".5"/><circle cx="890" cy="520" r="26" fill="${C('butter-d')}" opacity=".5"/><circle cx="880" cy="320" r="13" fill="${C('butter-d')}" opacity=".5"/>
+        ${faceSvg(800, 420, 100, 'sleepy')}
+        <path d="M660 330 Q720 170 900 210 Q990 236 1010 330 Q900 262 660 330Z" fill="${C('lilac')}" stroke="${ink()}" stroke-width="9" stroke-linejoin="round"/>
+        <circle cx="1014" cy="344" r="26" fill="${C('paper')}" stroke="${ink()}" stroke-width="8"/></g>
+      ${cloud(560, 700, 1)}${cloud(1010, 716, 1.2)}</svg>`;
+  }
+
   // ---------- Floor decoration ----------
   function floor(w, h) {
     const r = rng(42);
@@ -265,5 +318,5 @@
     return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${g}</svg>`;
   }
 
-  PR.art = { rng, smooth, blob, wrect, person, faceSvg, tiles, icons, floor, S };
+  PR.art = { rng, smooth, blob, wrect, person, faceSvg, tiles, icons, floor, sleepScene, S };
 })();

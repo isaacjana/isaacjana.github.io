@@ -31,6 +31,10 @@
   <!-- Always-visible home button (inside toys) -->
   <button id="homeBtn" class="home-btn" aria-label="Home" hidden></button>
 
+  <!-- Play timer: evening light, then a sleeping moon -->
+  <div class="dusk-veil" aria-hidden="true"></div>
+  <div id="sleep" class="sleep" aria-label="Time for a rest" hidden></div>
+
   <!-- Hidden grown-up corner: press and hold for 3 seconds -->
   <button id="grownBtn" class="grown-btn" aria-label="Grown-ups: press and hold"></button>
 
@@ -48,6 +52,28 @@
           <span>Play sounds</span>
           <input type="checkbox" id="soundToggle" class="g-switch">
         </label>
+        <label class="g-row">
+          <span>Volume</span>
+          <input type="range" id="volume" class="g-range" min="10" max="100" step="5">
+        </label>
+      </section>
+
+      <section class="g-sec">
+        <h2>Play timer</h2>
+        <p class="g-note">When time is up the lights dim, the toys tidy themselves away and a sleepy moon appears. Hold the corner dots for 3 seconds to wake the playroom.</p>
+        <div class="g-chips" id="timer" role="group" aria-label="Play timer">
+          <button class="g-chip" data-min="0">Off</button>
+          <button class="g-chip" data-min="10">10 min</button>
+          <button class="g-chip" data-min="20">20 min</button>
+          <button class="g-chip" data-min="30">30 min</button>
+          <button class="g-chip" data-min="45">45 min</button>
+        </div>
+      </section>
+
+      <section class="g-sec">
+        <h2>Toys on the floor</h2>
+        <p class="g-note">Fewer toys can mean calmer play. Untick any you want to put away for now.</p>
+        <div class="g-toys" id="toyPicker"></div>
       </section>
 
       <section class="g-sec">
@@ -60,15 +86,15 @@
       </section>
 
       <section class="g-sec">
-        <h2>Saved drawings</h2>
-        <p class="g-note" id="galleryEmpty">No drawings yet. Tap the frame button in the Doodle Pad to save one.</p>
+        <h2>Saved pictures</h2>
+        <p class="g-note" id="galleryEmpty">No pictures yet. Tap the frame button in the Doodle Pad or Monster Maker to save one.</p>
         <div class="g-gallery" id="gallery"></div>
       </section>
 
       <section class="g-sec">
         <h2>Data</h2>
         <p class="g-note">Everything is stored only on this device. Nothing is sent anywhere.</p>
-        <button class="g-btn g-danger" id="clearData">Clear all toys &amp; drawings</button>
+        <button class="g-btn g-danger" id="clearData">Clear all toys &amp; pictures</button>
       </section>
 
       <section class="g-sec">
@@ -95,6 +121,7 @@
     </svg>
   </div>
 
+  <script src="js/core.js" defer></script>
   <script src="js/audio.js" defer></script>
   <script src="assets/art.js" defer></script>
   <script src="js/physics.js" defer></script>
@@ -109,6 +136,11 @@
   <script src="js/toys/twinkle.js" defer></script>
   <script src="js/toys/piano.js" defer></script>
   <script src="js/toys/wheel.js" defer></script>
+  <script src="js/toys/fish.js" defer></script>
+  <script src="js/toys/garden.js" defer></script>
+  <script src="js/toys/kitchen.js" defer></script>
+  <script src="js/toys/monster.js" defer></script>
+  <script src="js/toys/shapes.js" defer></script>
   <script src="js/app.js" defer></script>
 </body>
 </html>

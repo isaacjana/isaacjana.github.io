@@ -1,6 +1,7 @@
 /* =========================================================
    Toy 2 - Doodle Pad
-   Chunky finger painting with stamps and an eraser.
+   Chunky finger painting with stamps, an eraser, a magic
+   mirror (everything is painted on both sides) and undo.
    The frame button saves a PNG to the gallery (localStorage);
    the fresh-page button keeps the old page in the gallery too.
    ========================================================= */
@@ -11,19 +12,19 @@
 
   const KEY = 'doodle.current';
   const KEY_TOOL = 'doodle.tool';
-  const KEY_GALLERY = 'doodle.gallery';
-  const MAX_GALLERY = 12;
+  const MAX_UNDO = 6;
   const COLORS = ['coral-d', 'peach-d', 'butter-d', 'mint-d', 'sky-d', 'lilac-d', 'pink-d', 'ink', 'rainbow'];
   const SIZES = [0.012, 0.025, 0.045];
   const STAMPS = ['star', 'heart', 'flower', 'smile', 'cloud'];
 
   let root, wrap, paper, canvas, ctx, flash, W = 0, H = 0, dpr = 1;
-  let tool = { mode: 'brush', color: 'coral-d', size: 1, stamp: 'star' };
+  let tool = { mode: 'brush', color: 'coral-d', size: 1, stamp: 'star', mirror: false };
+  let history = [];
   const strokes = new Map();
   let dirty = false;
   let hue = 0;
   let saveDeb = null, onResize = null;
-  const btns = { colors: [], sizes: [], stamps: [], eraser: null, save: null, fresh: null };
+  const btns = { colors: [], sizes: [], stamps: [], eraser: null, mirror: null, undo: null, save: null, fresh: null };
 
   // ---------- Icons ----------
   const ink = () => PR.color('ink');
@@ -90,6 +91,10 @@
     switch (kind) {
       case 'eraser':
         return `<svg viewBox="0 0 60 60"><g transform="rotate(-30 30 30)"><rect x="12" y="20" width="36" height="20" rx="6" fill="${PR.color('pink')}" stroke="${k}" stroke-width="4"/><rect x="12" y="20" width="14" height="20" rx="6" fill="${PR.color('paper')}" stroke="${k}" stroke-width="4"/></g></svg>`;
+      case 'undo':
+        return `<svg viewBox="0 0 60 60"><path d="M18 24 H36 a11 11 0 0 1 0 22 H22" fill="none" stroke="${k}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M26 12 L12 24 L26 36Z" fill="${PR.color('coral')}" stroke="${k}" stroke-width="4" stroke-linejoin="round"/></svg>`;
+      case 'mirror':
+        return `<svg viewBox="0 0 60 60"><path d="M26 30 C22 8 4 10 8 24 C10 32 18 32 26 30 C16 32 12 48 20 48 C26 48 27 38 26 30Z" fill="${PR.color('pink')}" stroke="${k}" stroke-width="3.5" stroke-linejoin="round"/><path d="M34 30 C38 8 56 10 52 24 C50 32 42 32 34 30 C44 32 48 48 40 48 C34 48 33 38 34 30Z" fill="${PR.color('sky')}" stroke="${k}" stroke-width="3.5" stroke-linejoin="round"/><path d="M30 14 V50" stroke="${k}" stroke-width="4" stroke-linecap="round"/></svg>`;
       case 'save':
         return `<svg viewBox="0 0 60 60"><rect x="8" y="10" width="44" height="40" rx="6" fill="${PR.color('wood')}" stroke="${k}" stroke-width="4"/><rect x="15" y="17" width="30" height="26" rx="3" fill="${PR.color('paper')}" stroke="${k}" stroke-width="3"/><path d="M19 39 l7 -9 l5 6 l4 -4 l6 7" fill="none" stroke="${PR.color('mint-d')}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="37" cy="24" r="3.5" fill="${PR.color('butter-d')}"/></svg>`;
       case 'fresh':
@@ -133,6 +138,9 @@
     btns.sizes.forEach((b, i) => b.classList.toggle('on', tool.mode === 'brush' && tool.size === i));
     btns.stamps.forEach(b => b.classList.toggle('on', tool.mode === 'stamp' && b.dataset.s === tool.stamp));
     btns.eraser.classList.toggle('on', tool.mode === 'eraser');
+    btns.mirror.classList.toggle('on', tool.mirror);
+    paper.classList.toggle('mirror', tool.mirror);
+    btns.undo.classList.toggle('empty', !history.length);
   }
 
   function buildToolbars() {
@@ -150,6 +158,9 @@
       btns.colors.push(b);
       left.appendChild(b);
     });
+
+    btns.undo = button('', iconSvg('undo'), undo);
+    left.appendChild(btns.undo);
 
     const right = document.createElement('div');
     right.className = 'doodle-bar right';
@@ -178,6 +189,12 @@
       btns.stamps.push(b);
       right.appendChild(b);
     });
+    btns.mirror = button('', iconSvg('mirror'), () => {
+      tool.mirror = !tool.mirror;
+      if (tool.mirror) PR.audio.chime(3); else PR.audio.down();
+      refreshToolbar(); saveTool();
+    });
+    right.appendChild(btns.mirror);
     const sep = document.createElement('div');
     sep.className = 'd-sep';
     right.appendChild(sep);
@@ -213,6 +230,38 @@
     if (snap) ctx.drawImage(snap, 0, 0, W, H);
   }
 
+  // ---------- Undo ----------
+  function remember() {
+    const c = document.createElement('canvas');
+    c.width = canvas.width; c.height = canvas.height;
+    c.getContext('2d').drawImage(canvas, 0, 0);
+    history.push(c);
+    if (history.length > MAX_UNDO) history.shift();
+    btns.undo.classList.remove('empty');
+  }
+  function undo() {
+    const c = history.pop();
+    if (!c) { PR.audio.soft(0.8); return; }
+    strokes.clear();
+    ctx.drawImage(c, 0, 0, W, H);
+    c.width = c.height = 0; // hand the memory back straight away (iOS is stingy)
+    dirty = true;
+    PR.audio.down();
+    refreshToolbar();
+    saveDeb();
+  }
+
+  // Paint once, and once more flipped when the magic mirror is on
+  function paint(fn) {
+    fn();
+    if (!tool.mirror) return;
+    ctx.save();
+    ctx.translate(W, 0);
+    ctx.scale(-1, 1);
+    fn();
+    ctx.restore();
+  }
+
   function lineWidth() { return Math.max(4, Math.min(W, H) * SIZES[tool.size] * 2); }
 
   function strokeColor() {
@@ -232,21 +281,25 @@
       ctx.strokeStyle = PR.color('ink');
       ctx.lineWidth = Math.max(2.5, s * 0.08);
       ctx.lineJoin = 'round';
-      stampPath(ctx, tool.stamp, p.x, p.y, s, rot);
-      ctx.fill(); ctx.stroke();
-      stampDetails(ctx, tool.stamp, p.x, p.y, s, rot);
+      remember();
+      paint(() => {
+        stampPath(ctx, tool.stamp, p.x, p.y, s, rot);
+        ctx.fill(); ctx.stroke();
+        ctx.save();
+        stampDetails(ctx, tool.stamp, p.x, p.y, s, rot);
+        ctx.restore();
+      });
       PR.audio.pop(0.9 + Math.random() * 0.5);
       PR.fx.ripple(paper, p.x, p.y, PR.color('butter'));
       dirty = true;
       saveDeb();
       return;
     }
+    if (!strokes.size) remember(); // fingers painting together undo together
     strokes.set(e.pointerId, { x: p.x, y: p.y, mx: p.x, my: p.y, dist: 0 });
     // a dot on touch
     ctx.fillStyle = strokeColor();
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, lineWidth() / 2, 0, 7);
-    ctx.fill();
+    paint(() => { ctx.beginPath(); ctx.arc(p.x, p.y, lineWidth() / 2, 0, 7); ctx.fill(); });
     PR.audio.tap(tool.mode === 'eraser' ? 0.6 : 1 + (1 - p.y / H) * 0.6);
     dirty = true;
   }
@@ -266,10 +319,7 @@
       if (d < 0.5) return;
       hue += d * 0.4;
       ctx.strokeStyle = strokeColor();
-      ctx.beginPath();
-      ctx.moveTo(s.mx, s.my);
-      ctx.quadraticCurveTo(s.x, s.y, mx, my);
-      ctx.stroke();
+      paint(() => { ctx.beginPath(); ctx.moveTo(s.mx, s.my); ctx.quadraticCurveTo(s.x, s.y, mx, my); ctx.stroke(); });
       s.dist += d;
       s.x = x; s.y = y; s.mx = mx; s.my = my;
     });
@@ -288,10 +338,7 @@
     ctx.lineCap = 'round';
     ctx.lineWidth = lineWidth();
     ctx.strokeStyle = strokeColor();
-    ctx.beginPath();
-    ctx.moveTo(s.mx, s.my);
-    ctx.lineTo(s.x, s.y);
-    ctx.stroke();
+    paint(() => { ctx.beginPath(); ctx.moveTo(s.mx, s.my); ctx.lineTo(s.x, s.y); ctx.stroke(); });
     strokes.delete(e.pointerId);
     saveDeb();
   }
@@ -311,19 +358,10 @@
     try { PR.store.set(KEY, snapshot(1200)); } catch (e) { /* ignore */ }
   }
 
-  function addToGallery(png) {
-    let list = PR.store.get(KEY_GALLERY, []) || [];
-    list.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: Date.now(), png });
-    while (list.length > MAX_GALLERY) list.shift();
-    // drop the oldest drawings until it fits in storage
-    while (list.length && !PR.store.set(KEY_GALLERY, list)) list.shift();
-    return list.length > 0;
-  }
-
   function saveToGallery() {
     let png = '';
     try { png = snapshot(900); } catch (e) { return; }
-    addToGallery(png);
+    PR.gallery.add(png);
     dirty = false;
     PR.audio.sparkle();
     flash.classList.add('on');
@@ -343,8 +381,9 @@
   }
 
   function freshPage() {
-    if (dirty) { try { addToGallery(snapshot(900)); } catch (e) { /* ignore */ } }
+    if (dirty) { try { PR.gallery.add(snapshot(900)); } catch (e) { /* ignore */ } }
     dirty = false;
+    remember(); // a page cleared by accident can come back
     PR.audio.whoosh();
     if (!PR.reduced) {
       // old page slides away
@@ -371,6 +410,7 @@
       if (SIZES[t.size] != null) tool.size = t.size;
       if (STAMPS.includes(t.stamp)) tool.stamp = t.stamp;
       if (['brush', 'stamp', 'eraser'].includes(t.mode)) tool.mode = t.mode;
+      tool.mirror = !!t.mirror;
     }
     const png = PR.store.get(KEY, null);
     if (typeof png === 'string' && png.indexOf('data:image') === 0) {
@@ -411,6 +451,7 @@
       save();
       window.removeEventListener('resize', onResize);
       strokes.clear();
+      history = [];
       btns.colors = []; btns.sizes = []; btns.stamps = [];
       if (wrap) wrap.remove();
       root = wrap = paper = canvas = ctx = flash = null;
