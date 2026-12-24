@@ -1,11 +1,12 @@
 /* Playroom service worker: caches every file so the app works offline.
    Bump VERSION whenever you change any file so devices pick up the update. */
-const VERSION = 'playroom-v4';
+const VERSION = 'playroom-v5';
 const FILES = [
   './',
   './index.html',
   './manifest.json',
   './css/style.css',
+  './js/core.js',
   './js/app.js',
   './js/audio.js',
   './js/physics.js',
@@ -20,6 +21,11 @@ const FILES = [
   './js/toys/twinkle.js',
   './js/toys/piano.js',
   './js/toys/wheel.js',
+  './js/toys/fish.js',
+  './js/toys/garden.js',
+  './js/toys/kitchen.js',
+  './js/toys/monster.js',
+  './js/toys/shapes.js',
   './assets/art.js',
   './assets/icon.svg',
   './assets/icon-180.png',
@@ -28,8 +34,9 @@ const FILES = [
   './assets/icon-maskable-512.png'
 ];
 
+// 'reload' skips the browser's own HTTP cache, so an update never installs stale files.
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(VERSION).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(VERSION).then(cache => cache.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {

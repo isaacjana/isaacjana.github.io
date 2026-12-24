@@ -11,12 +11,15 @@
   let ctx = null;
   let master = null;
   let muted = false;
+  let volume = 1;            // 0..1, set by grown-ups
   let voices = 0;
   const MAX_VOICES = 28;
 
   // C major pentatonic: any combination sounds pleasant.
   const PENTA = [0, 2, 4, 7, 9];
   const C4 = 261.63;
+
+  const level = () => (muted ? 0 : 0.55 * volume);
 
   function ensure() {
     if (ctx || !AC) return ctx;
@@ -27,7 +30,7 @@
       comp.knee.value = 24;
       comp.ratio.value = 4;
       master = ctx.createGain();
-      master.gain.value = muted ? 0 : 0.55;
+      master.gain.value = level();
       master.connect(comp);
       comp.connect(ctx.destination);
     } catch (e) {
@@ -126,9 +129,9 @@
       f.frequency.value = o.freq || 900;
       f.Q.value = o.q || 0.8;
       const g = ctx.createGain();
-      const t0 = ctx.currentTime;
+      const t0 = Math.max(ctx.currentTime, o.when || 0);
       g.gain.setValueAtTime(0.0001, t0);
-      g.gain.exponentialRampToValueAtTime(o.vol || 0.08, t0 + dur * 0.3);
+      g.gain.exponentialRampToValueAtTime(o.vol || 0.08, t0 + (o.attack || dur * 0.3));
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       src.connect(f); f.connect(g); g.connect(master);
       voices++;
@@ -189,6 +192,49 @@
       const t = ctx ? ctx.currentTime : 0;
       [0, 2, 4, 5, 7].forEach((s, i) => tone(freqOf(s, 1), { type: 'sine', dur: 0.4, vol: 0.09, when: t + i * 0.07 }));
     },
+    ribbit() {
+      const t = ctx ? ctx.currentTime : 0;
+      [0, 0.22].forEach(d => {
+        tone(210, { type: 'sawtooth', dur: 0.09, vol: 0.1, slide: 300, filter: 1200, when: t + d });
+        tone(300, { type: 'sawtooth', dur: 0.1, vol: 0.1, slide: 420, filter: 1400, when: t + d + 0.08 });
+      });
+    },
+    roar() {
+      // a small, friendly lion
+      tone(130, { type: 'sawtooth', dur: 0.9, vol: 0.12, slide: 85, filter: 700, attack: 0.12 });
+      tone(196, { type: 'sawtooth', dur: 0.8, vol: 0.06, slide: 120, filter: 900, attack: 0.12, detune: 18 });
+      noise({ dur: 0.8, freq: 420, vol: 0.05, q: 0.7 });
+    },
+    trumpet() {
+      const t = ctx ? ctx.currentTime : 0;
+      tone(330, { type: 'sawtooth', dur: 0.25, vol: 0.08, slide: 520, filter: 1800, attack: 0.04, when: t });
+      tone(520, { type: 'sawtooth', dur: 0.55, vol: 0.09, slide: 620, filter: 2000, attack: 0.04, when: t + 0.2 });
+    },
+    hoot() {
+      const t = ctx ? ctx.currentTime : 0;
+      tone(370, { dur: 0.22, vol: 0.18, slide: 340, attack: 0.05, when: t });
+      tone(370, { dur: 0.5, vol: 0.18, slide: 320, attack: 0.07, when: t + 0.32 });
+    },
+    monkey() {
+      const t = ctx ? ctx.currentTime : 0;
+      [0, 0.17, 0.34].forEach((d, i) => tone(420 + i * 90, { type: 'triangle', dur: 0.13, vol: 0.15, slide: 640 + i * 120, attack: 0.02, when: t + d }));
+    },
+    munch() {
+      const t = ctx ? ctx.currentTime : 0;
+      [0, 0.17, 0.34].forEach(d => {
+        noise({ dur: 0.09, freq: 1300, vol: 0.1, q: 0.9, attack: 0.01, when: t + d });
+        tone(240, { type: 'triangle', dur: 0.07, vol: 0.1, slide: 160, when: t + d });
+      });
+    },
+    yum() {
+      const t = ctx ? ctx.currentTime : 0;
+      tone(330, { dur: 0.3, vol: 0.16, slide: 440, attack: 0.05, when: t });
+      tone(440, { dur: 0.5, vol: 0.16, slide: 300, attack: 0.06, when: t + 0.28 });
+    },
+    plop() { tone(320, { dur: 0.16, vol: 0.2, slide: 120 }); tone(700, { dur: 0.1, vol: 0.08, slide: 1100, when: (ctx ? ctx.currentTime : 0) + 0.1 }); },
+    drum() { tone(190, { dur: 0.28, vol: 0.4, slide: 70, attack: 0.003 }); tone(380, { type: 'triangle', dur: 0.06, vol: 0.1, slide: 150, attack: 0.002 }); },
+    shaker() { noise({ dur: 0.12, freq: 6000, vol: 0.09, q: 0.8, attack: 0.03 }); },
+    cymbal() { noise({ dur: 0.7, freq: 7500, vol: 0.09, q: 0.4, attack: 0.004 }); },
     whoosh() { noise({ dur: 0.45, freq: 700, vol: 0.06, q: 0.6 }); },
     rain() { noise({ dur: 1.5, freq: 3000, vol: 0.04, q: 0.4 }); },
     tick(p) { tone(1600 * (p || 1), { type: 'sine', dur: 0.03, vol: 0.06 }); },
@@ -224,15 +270,20 @@
     }
   }
 
-  function setMuted(m) {
-    muted = !!m;
+  function applyLevel() {
     if (master && ctx) {
-      try { master.gain.setTargetAtTime(muted ? 0 : 0.55, ctx.currentTime, 0.05); } catch (e) { /* ignore */ }
+      try { master.gain.setTargetAtTime(level(), ctx.currentTime, 0.05); } catch (e) { /* ignore */ }
     }
   }
+  function setMuted(m) { muted = !!m; applyLevel(); }
+  function setVolume(v) { volume = Math.max(0, Math.min(1, +v || 0)); applyLevel(); }
+
+  // Go silent while the app is in the background, and come back with it.
+  function sleep() { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); }
+  function wake() { if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); }
 
   PR.audio = Object.assign(S, {
-    unlock, tone, noise, instrument, freqOf, now, setMuted,
+    unlock, tone, noise, instrument, freqOf, now, setMuted, setVolume, sleep, wake,
     isMuted: () => muted
   });
   Object.defineProperty(PR.audio, 'ctx', { get: () => ctx });
