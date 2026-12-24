@@ -46,9 +46,10 @@ export function createStage({ room, hostId, onTakenOver, onOrder }) {
         player.loadVideoById({ videoId: song.videoId, startSeconds: at });
         setVolume(S.volume);
         clearTimeout(watchdog);
-        // Browsers block sound until someone touches the page, e.g. after a refresh
-        const blocked = navigator.userActivation && !navigator.userActivation.hasBeenActive;
-        watchdog = setTimeout(() => { if (phase === 'playing' && !played) $('#tap-to-play').hidden = false; }, blocked ? 600 : 6000);
+        // Browsers block sound until someone touches the page, e.g. after a refresh. Once they have,
+        // leave the player uncovered: a slow start may be an ad with its own Skip button.
+        if (navigator.userActivation?.hasBeenActive) return;
+        watchdog = setTimeout(() => { if (phase === 'playing' && !played) $('#tap-to-play').hidden = false; }, navigator.userActivation ? 1500 : 8000);
     }
 
     function onStateChange({ data }) {
