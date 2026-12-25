@@ -22,7 +22,7 @@ export function toast(text, { error = false, action, onAction, stay = false } = 
     if (action) t.append(el('button', { type: 'button', onclick: () => { onAction(); close(); } }, action));
     box.append(t);
     while (box.children.length > 3) box.firstChild.remove();
-    if (!stay) setTimeout(close, action || error ? 6000 : 2600);
+    if (!stay) setTimeout(close, action && error ? 12000 : action || error ? 6000 : 2600);
 }
 
 export function float(root, emoji, n = 1) {

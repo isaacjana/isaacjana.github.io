@@ -131,6 +131,8 @@
             <label class="singer cloud-only">Singing as <input id="singer" maxlength="24" autocomplete="nickname" spellcheck="false"></label>
         </form>
 
+        <button class="btn cloud-only" id="btn-browse" type="button">Browse all songs</button>
+
         <div id="results" hidden></div>
 
         <div id="queue-wrap">
@@ -182,12 +184,21 @@
         <button class="quiet cloud-only" id="m-signout" type="button">Sign out</button>
     </dialog>
 
+    <!-- Every saved song, for anyone at the party -->
+    <dialog id="browse" class="wide" aria-labelledby="browse-title">
+        <header><h2 id="browse-title">All songs</h2><button class="ico" type="button" data-close data-icon="close" aria-label="Close"></button></header>
+        <input id="browse-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Filter by song or artist" aria-label="Filter by song or artist">
+        <p class="small" id="browse-count" role="status"></p>
+        <div id="browse-list"></div>
+    </dialog>
+
     <!-- Library -->
     <dialog id="library" class="wide" aria-labelledby="library-title">
         <header><h2 id="library-title">Song library</h2><button class="ico" type="button" data-close data-icon="close" aria-label="Close"></button></header>
         <label for="import">Add songs: one YouTube link per line, or a JSON list</label>
         <textarea id="import" rows="4" spellcheck="false" placeholder="Bohemian Rhapsody https://youtu.be/…"></textarea>
         <button class="btn main" id="btn-import" type="button">Add to library</button>
+        <button class="btn" id="btn-check" type="button">Find songs that won’t play</button>
         <input id="lib-q" type="search" placeholder="Search the library" aria-label="Search the library">
         <p class="small" id="lib-count"></p>
         <ul id="lib-list"></ul>
