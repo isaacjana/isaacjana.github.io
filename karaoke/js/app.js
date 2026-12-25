@@ -155,7 +155,7 @@ function enter(r, m) {
     });
     render();
     // Fetch the library early so search answers instantly
-    if (!r.solo) library();
+    library();
 }
 
 function takenOver() {
@@ -235,7 +235,7 @@ function renderNow(order = view().order) {
 
 function queueRow(s) {
     return el('li', {},
-        el('img', { class: 'thumb', src: `https://i.ytimg.com/vi/${encodeURIComponent(s.videoId)}/mqdefault.jpg`, alt: '', loading: 'lazy' }),
+        el('img', { class: 'thumb', loading: 'lazy', src: `https://i.ytimg.com/vi/${encodeURIComponent(s.videoId)}/mqdefault.jpg`, alt: '' }),
         el('div', { class: 'song' }, el('b', {}, s.name), el('p', { class: 'small meta' }, s.userName && el('span', { class: 'who' }, s.userName), el('span', { class: 'when' }))),
         el('button', { class: 'ico bump', type: 'button', 'data-icon': 'up', 'aria-label': `Play ${s.name} next`, onclick: () => room.bump(s.id).catch(oops('Couldn’t move that song.')) }),
         el('button', { class: 'ico del', type: 'button', 'data-icon': 'close', 'aria-label': `Remove ${s.name}`, onclick: () => removeSong(s) }));
@@ -326,31 +326,46 @@ document.addEventListener('fullscreenchange', () => { if (!document.fullscreenEl
 $('#btn-panel').addEventListener('click', () => document.body.classList.toggle('no-panel'));
 
 // ---------- finding and adding songs ----------
-let LIB = null, libPromise = null, libFailed = false;
+// Everyone gets the ready-made list in songs.json. Admins can save more songs, which live in Firestore.
+let GROUPS = [], STARTER = [], SAVED = [], LIB = [];   // LIB is both together, ready-made songs first
+let libPromise = null, libFailed = false;
 let libJunk = 0;   // saved songs without a usable video ID
 const LIB_MAX = 1500;
-function library(force) {
-    if (room.solo) return Promise.resolve(LIB = []);
+const starter = fetch('songs.json').then((r) => r.json()).then(({ groups }) => {
+    GROUPS = groups.map(({ id, name }) => ({ id, name }));
+    STARTER = groups.flatMap((g) => g.songs.map(([videoId, title, artist, dur]) => ({ videoId, title, artist, dur, lang: g.id })));
+    $('#import-lang').append(...GROUPS.map((g) => el('option', { value: g.id }, g.name)));
+}).catch((e) => console.warn(e));
+
+function useSaved(songs, junk = libJunk) {
+    SAVED = songs; libJunk = junk;
+    const have = new Set(STARTER.map((s) => s.videoId));
+    return LIB = [...STARTER, ...SAVED.filter((s) => !have.has(s.videoId))];
+}
+async function library(force) {
+    await starter;
+    if (room.solo) return useSaved([]);
     const c = saved.get('lib');
-    if (!force && c && Date.now() - c.at < 12 * 3600e3) { libJunk = c.junk || 0; return Promise.resolve(LIB = c.songs); }
+    if (!force && c && Date.now() - c.at < 12 * 3600e3) return useSaved(c.songs, c.junk || 0);
+    if (!SAVED.length) useSaved(c?.songs || []);
     if (!libPromise || force) {
         libPromise = fb.getDocs(fb.query(fb.collection(fb.db, 'songs'), fb.limit(LIB_MAX))).then((snap) => {
             // Offline, Firestore answers with an empty list rather than an error
             if (snap.metadata.fromCache) throw new Error('offline');
-            LIB = snap.docs.map((d) => { const s = d.data(); return { id: d.id, title: String(s.title || ''), artist: String(s.artist || ''), videoId: s.videoId, dur: s.dur || 0 }; })
+            const songs = snap.docs.map((d) => { const s = d.data(); return { id: d.id, title: String(s.title || ''), artist: String(s.artist || ''), videoId: s.videoId, dur: s.dur || 0, lang: String(s.lang || '') }; })
                 .filter((s) => /^[\w-]{11}$/.test(s.videoId || ''));
-            libJunk = snap.size - LIB.length; libFailed = false;
-            saved.set('lib', { at: Date.now(), songs: LIB, junk: libJunk });
-            return LIB;
-        }).catch((e) => { console.warn(e); libPromise = null; libFailed = true; return LIB = LIB || c?.songs || []; });
+            libFailed = false;
+            saved.set('lib', { at: Date.now(), songs, junk: snap.size - songs.length });
+            return useSaved(songs, snap.size - songs.length);
+        }).catch((e) => { console.warn(e); libPromise = null; libFailed = true; return LIB; });
     }
     return libPromise;
 }
-
 // Has anyone added or deleted songs since this device saved its copy? Costs a read or two, not one per song.
 async function libraryChanged() {
+    if (room.solo) return false;
     const n = (await fb.getCountFromServer(fb.collection(fb.db, 'songs'))).data().count;
-    return Math.min(n, LIB_MAX) !== LIB.length + libJunk;
+    return Math.min(n, LIB_MAX) !== SAVED.length + libJunk;
 }
 
 // Videos known not to play here, so they aren't offered again for a month
@@ -386,7 +401,7 @@ const hit = (s, onAdded = clearSearch) => el('li', {}, el('button', {
     class: 'hit', type: 'button', 'aria-label': `Add ${s.title}`,
     onclick: async (e) => { const b = e.currentTarget; b.disabled = true; if (await addSong(s)) onAdded(b); else b.disabled = false; },
 },
-    el('img', { class: 'thumb', src: `https://i.ytimg.com/vi/${encodeURIComponent(s.videoId)}/mqdefault.jpg`, alt: '', loading: 'lazy' }),
+    el('img', { class: 'thumb', loading: 'lazy', src: `https://i.ytimg.com/vi/${encodeURIComponent(s.videoId)}/mqdefault.jpg`, alt: '' }),
     el('span', { class: 'song' }, el('b', {}, s.title), el('p', { class: 'small' }, [s.artist, s.dur && clock(s.dur)].filter(Boolean).join(', '))),
     el('span', { class: 'add', 'aria-hidden': 'true' }, '+')));
 const group = (title, songs) => (songs.length ? el('div', {}, el('h2', {}, title), el('ul', {}, ...songs.map((s) => hit(s)))) : null);
@@ -404,7 +419,7 @@ const sung = () => saved.get('mine', []).filter((s) => !isBad(s.videoId));
 function localHits(term) {
     const mine = searchSongs(sung(), term, 4);
     const have = new Set(mine.map((s) => s.videoId));
-    return [group('You’ve sung', mine), group('In the library', searchSongs((LIB || []).filter((s) => !have.has(s.videoId) && !isBad(s.videoId)), term))];
+    return [group('You’ve sung', mine), group('In the library', searchSongs(LIB.filter((s) => !have.has(s.videoId) && !isBad(s.videoId)), term))];
 }
 
 function onType() {
@@ -459,30 +474,46 @@ $('#btn-paste').addEventListener('click', async () => {
 });
 $('#singer').addEventListener('change', (e) => { e.target.value = e.target.value.trim(); saved.set('singer', e.target.value); });
 
-// ---------- browsing every saved song ----------
+// ---------- browsing every song ----------
+let browse = { group: '', az: false, ...saved.get('browse', {}) };
 function drawBrowse() {
-    const term = $('#browse-q').value.trim(), all = LIB || [];
+    if (!GROUPS.some((g) => g.id === browse.group)) browse.group = '';
+    const term = $('#browse-q').value.trim();
+    const all = browse.group ? LIB.filter((s) => s.lang === browse.group) : LIB;
     const songs = all.filter((s) => !isBad(s.videoId)), hidden = all.length - songs.length;
     const found = term ? searchSongs(songs, term, Infinity) : songs;
     const row = (s) => hit(s, (b) => { b.classList.add('added'); $('.add', b).textContent = '✓'; });
     const list = (rows) => el('ul', {}, ...rows.map(row));
+    const section = ([name, rows]) => rows.length > 0 && el('section', {}, el('h3', {}, name), list(rows));
     const count = (n) => `${n} ${n === 1 ? 'song' : 'songs'}`;
+    const known = new Set(GROUPS.map((g) => g.id));
+    const popular = () => [
+        ...GROUPS.map((g) => [g.name, songs.filter((s) => s.lang === g.id)]),
+        ['More songs', byLetter(songs.filter((s) => !known.has(s.lang))).flatMap(([, rows]) => rows)],
+    ];
 
+    $('#browse-groups').replaceChildren(...(GROUPS.length ? [{ id: '', name: 'All' }, ...GROUPS] : []).map((g) => el('button', {
+        class: 'chip', type: 'button', 'aria-pressed': String(g.id === browse.group), 'data-group': g.id,
+        onclick: () => { setBrowse({ group: g.id }); $(`#browse-groups [data-group="${g.id}"]`).focus(); },
+    }, g.name)));
+    $('#browse-sort').hidden = !!term || !songs.length;
+    $('#browse-sort').textContent = browse.az ? 'Show popular first' : 'Show A to Z';
     $('#browse-count').textContent = !all.length ? '' : term ? `${found.length} of ${count(songs.length)}`
-        : `${count(songs.length)}${hidden ? `. ${hidden} hidden because ${hidden === 1 ? 'it' : 'they'} won’t play here` : ''}`;
+        : `${count(songs.length)}, ${browse.az ? 'A to Z' : 'popular first'}${hidden ? `. ${hidden} hidden because ${hidden === 1 ? 'it' : 'they'} won’t play here` : ''}${libFailed ? '. Songs added by the host couldn’t load' : ''}`;
     $('#browse-list').scrollTop = 0;
     $('#browse-list').replaceChildren(...(
-        !all.length && libFailed ? [el('p', {}, 'Couldn’t load the songs. Check your connection.'), el('button', { class: 'btn', type: 'button', onclick: () => openBrowse(true) }, 'Try again')]
-            : !all.length ? [el('p', {}, 'No songs saved yet. Search for one instead.')]
-                : term && !found.length ? [el('p', {}, 'No saved song matches that.'), el('button', { class: 'btn', type: 'button', onclick: () => findAnother(term) }, `Search YouTube for “${term}”`)]
+        !LIB.length && libFailed ? [el('p', {}, 'Couldn’t load the songs. Check your connection.'), el('button', { class: 'btn', type: 'button', onclick: () => openBrowse(true) }, 'Try again')]
+            : !all.length ? [el('p', {}, 'No songs here yet. Search for one instead.')]
+                : term && !found.length ? [el('p', {}, 'No song in this list matches that.'), el('button', { class: 'btn', type: 'button', onclick: () => findAnother(term) }, `Search YouTube for “${term}”`)]
                     : term ? [list(found)]
-                        : byLetter(found).map(([letter, rows]) => el('section', {}, el('h3', {}, letter), list(rows)))));
+                        : (browse.az ? byLetter(songs) : popular()).map(section).filter(Boolean)));
 }
+function setBrowse(change) { browse = { ...browse, ...change }; saved.set('browse', browse); drawBrowse(); }
 async function openBrowse(force) {
     const box = $('#browse');
     $('#browse-q').value = '';
     if (!box.open) box.showModal();
-    if (!LIB?.length || force) { $('#browse-list').replaceChildren(); $('#browse-count').textContent = 'Loading…'; await library(libFailed); }
+    if (!LIB.length || force) { $('#browse-list').replaceChildren(); $('#browse-count').textContent = 'Loading…'; await library(libFailed); }
     drawBrowse();
     if (libFailed) return;
     try {
@@ -493,18 +524,12 @@ async function openBrowse(force) {
     } catch (e) { console.warn(e); }
 }
 $('#btn-browse').addEventListener('click', () => openBrowse());
+$('#browse-sort').addEventListener('click', () => setBrowse({ az: !browse.az }));
 $('#browse-q').addEventListener('input', drawBrowse);
 $('#browse-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
 
-const CROWD_PLEASERS = [
-    ['fJ9rUzIMcZQ', 'Bohemian Rhapsody', 'Queen'], ['lDK9QqIzhwk', 'Livin’ on a Prayer', 'Bon Jovi'],
-    ['e-ORhEE9VVg', 'Blank Space', 'Taylor Swift'], ['1k8craCGpgs', 'Don’t Stop Believin’', 'Journey'],
-    ['4fndeDfaWCg', 'I Want It That Way', 'Backstreet Boys'], ['gGdGFtwCNBE', 'Mr. Brightside', 'The Killers'],
-    ['bo_efYhYU2A', 'Shallow', 'Lady Gaga and Bradley Cooper'], ['Zi_XLOBDo_Y', 'Billie Jean', 'Michael Jackson'],
-].map(([videoId, title, artist]) => ({ videoId, title, artist, dur: 0 }));
 $('#btn-lucky').addEventListener('click', async () => {
-    const lib = await library();
-    const from = (lib.length ? lib : CROWD_PLEASERS).filter((s) => !isBad(s.videoId));
+    const from = (await library()).filter((s) => !isBad(s.videoId));
     for (let i = 0; i < 6 && from.length; i++) {
         const [s] = from.splice(Math.floor(Math.random() * from.length), 1);
         const { error } = await check(s.videoId);
@@ -556,21 +581,21 @@ $('#m-admin').addEventListener('click', async () => {
 // ---------- library (admins) ----------
 let broken = null;   // videoId -> reason, after a check
 function drawLibrary() {
-    const term = $('#lib-q').value.trim(), all = LIB || [];
+    const term = $('#lib-q').value.trim(), all = SAVED;
     const pool = broken?.size ? all.filter((s) => broken.has(s.videoId)) : all;
     const list = term ? searchSongs(pool, term, Infinity) : byLetter(pool).flatMap(([, songs]) => songs);
-    $('#lib-count').textContent = `${all.length} ${all.length === 1 ? 'song' : 'songs'}${list.length < all.length ? `, showing ${list.length}` : ''}`;
+    $('#lib-count').textContent = `${all.length} saved ${all.length === 1 ? 'song' : 'songs'}${list.length < all.length ? `, showing ${list.length}` : ''}`;
     $('#lib-list').replaceChildren(...list.map((s) => el('li', {},
         el('div', { class: 'song' }, el('b', {}, s.title), el('p', { class: 'small' }, broken?.get(s.videoId) || s.artist)),
         el('button', { class: 'ico', type: 'button', 'data-icon': 'close', 'aria-label': `Delete ${s.title}`, onclick: () => deleteFromLibrary(s) }))));
 }
-const songDoc = (s) => ({ title: s.title, artist: s.artist, videoId: s.videoId, dur: s.dur || 0, searchKey: s.title.toLowerCase() });
-const setLib = (songs) => { LIB = songs; saved.set('lib', { at: Date.now(), songs, junk: libJunk }); drawLibrary(); };
+const songDoc = (s) => ({ title: s.title, artist: s.artist, videoId: s.videoId, dur: s.dur || 0, searchKey: s.title.toLowerCase(), ...(s.lang && { lang: s.lang }) });
+const setLib = (songs) => { useSaved(songs); saved.set('lib', { at: Date.now(), songs, junk: libJunk }); drawLibrary(); };
 function deleteFromLibrary(s) {
     const ref = fb.doc(fb.db, 'songs', s.id);
     fb.deleteDoc(ref).then(() => {
-        setLib(LIB.filter((x) => x.id !== s.id));
-        toast(`Deleted ${s.title}`, { action: 'Undo', onAction: () => fb.setDoc(ref, songDoc(s)).then(() => setLib([...LIB, s])).catch(oops('Couldn’t put it back.')) });
+        setLib(SAVED.filter((x) => x.id !== s.id));
+        toast(`Deleted ${s.title}`, { action: 'Undo', onAction: () => fb.setDoc(ref, songDoc(s)).then(() => setLib([...SAVED, s])).catch(oops('Couldn’t put it back.')) });
     }).catch(oops('Couldn’t delete that song.'));
 }
 $('#m-library').addEventListener('click', async () => { $('#menu').close(); $('#library').showModal(); $('#lib-count').textContent = 'Loading…'; await library(true); drawLibrary(); });
@@ -579,7 +604,7 @@ $('#library').addEventListener('close', () => { broken = null; $('#btn-check').t
 $('#btn-check').addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     if (broken?.size) { broken = null; btn.textContent = 'Find songs that won’t play'; return drawLibrary(); }
-    const todo = [...(LIB || [])], total = todo.length, bad = new Map();
+    const todo = [...SAVED], total = todo.length, bad = new Map();
     let done = 0, unsure = 0;
     btn.disabled = true;
     await Promise.all(Array.from({ length: 6 }, async () => {
@@ -599,7 +624,7 @@ $('#btn-import').addEventListener('click', async (e) => {
     if (!box.value.trim()) return box.focus();
     let parsed;
     try { parsed = parseImport(box.value); } catch (err) { return toast('That JSON isn’t valid. Check for a missing comma or quote.', { error: true }); }
-    const have = new Set((LIB || []).map((s) => s.videoId));
+    const have = new Set(LIB.map((s) => s.videoId));
     const rows = parsed.good.filter((r) => !have.has(r.videoId));
     if (!rows.length) return toast(parsed.good.length ? 'Those are all in the library already.' : 'No YouTube links found in that.', { error: true });
     btn.disabled = true; btn.textContent = 'Checking…';
@@ -614,7 +639,7 @@ $('#btn-import').addEventListener('click', async (e) => {
                 if (c.error || (!c.title && !r.title)) { unplayable.push(r); continue; }
                 v = c.ok ? c : null;
             }
-            add.push({ title: r.title || v.title, artist: r.artist || v?.artist || '', videoId: r.videoId, dur: v?.dur || 0 });
+            add.push({ title: r.title || v.title, artist: r.artist || v?.artist || '', videoId: r.videoId, dur: v?.dur || 0, lang: $('#import-lang').value });
         }
         const col = fb.collection(fb.db, 'songs');
         for (let i = 0; i < add.length; i += 400) {
@@ -622,7 +647,7 @@ $('#btn-import').addEventListener('click', async (e) => {
             add.slice(i, i + 400).forEach((s) => { const ref = fb.doc(col); s.id = ref.id; batch.set(ref, songDoc(s)); });
             await batch.commit();
         }
-        setLib([...(LIB || []), ...add]);
+        setLib([...SAVED, ...add]);
         // Leave anything that failed in the box, so it can be fixed
         box.value = unplayable.map((r) => `${r.title} https://youtu.be/${r.videoId}`.trim()).join('\n');
         toast(`Added ${add.length}${unplayable.length ? `. ${unplayable.length} can’t be played outside YouTube` : ''}`, { error: !add.length });

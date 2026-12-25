@@ -74,6 +74,7 @@ input:not([type=range], [type=checkbox]), textarea {
     border: 1px solid var(--line); background: var(--bg); font-size: 16px;
 }
 textarea { resize: vertical; }
+select { font: inherit; font-size: 16px; color: inherit; min-height: 44px; padding: 8px 12px; border-radius: var(--r); border: 1px solid var(--line); background: var(--bg); }
 ::placeholder { color: #a8877f; opacity: 1; }
 input[type=range] { accent-color: var(--sung); flex: 1; min-width: 0; height: 32px; }
 
@@ -249,7 +250,12 @@ dialog > header h2 { flex: 1; font-size: 1.375rem; }
 @media (hover: hover) { #rate-stars:hover button { color: var(--sung); } #rate-stars button:hover ~ button { color: #94666e; } }
 
 #search-form:has(#q:not(:placeholder-shown)) + #btn-browse { display: none; }
-#browse[open] { height: 88dvh; grid-template-rows: auto auto auto minmax(0, 1fr); overflow: hidden; }
+#browse[open] { height: 88dvh; grid-template-rows: auto auto auto auto minmax(0, 1fr); overflow: hidden; }
+#browse-groups { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { min-height: 44px; padding: 8px 13px; border: 1px solid var(--line); border-radius: 99px; background: none; font-weight: 800; }
+.chip[aria-pressed=true] { background: var(--sung); border-color: var(--sung); color: #2b1600; }
+.count-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.count-row .quiet { flex: none; padding: 12px 0; font-size: .875rem; }
 #browse-list { overflow-y: auto; overscroll-behavior: contain; margin: 0 -20px -20px; padding: 0 20px 20px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 #browse-list h3 { position: sticky; top: 0; z-index: 1; padding: 6px 0; background: var(--panel); color: var(--sung); }
 #browse-list p + .btn { margin-top: 12px; }
