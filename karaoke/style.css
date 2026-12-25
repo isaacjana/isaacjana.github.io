@@ -248,6 +248,15 @@ dialog > header h2 { flex: 1; font-size: 1.375rem; }
 #rate-stars button:active { transform: scale(1.2); }
 @media (hover: hover) { #rate-stars:hover button { color: var(--sung); } #rate-stars button:hover ~ button { color: #94666e; } }
 
+#search-form:has(#q:not(:placeholder-shown)) + #btn-browse { display: none; }
+#browse[open] { height: 88dvh; grid-template-rows: auto auto auto minmax(0, 1fr); overflow: hidden; }
+#browse-list { overflow-y: auto; overscroll-behavior: contain; margin: 0 -20px -20px; padding: 0 20px 20px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+#browse-list h3 { position: sticky; top: 0; z-index: 1; padding: 6px 0; background: var(--panel); color: var(--sung); }
+#browse-list p + .btn { margin-top: 12px; }
+#browse-list li, #lib-list li { content-visibility: auto; contain-intrinsic-size: auto 64px; }
+.hit.added { opacity: 1; }
+.hit.added .add { background: var(--mine); color: #06302c; }
+
 #lib-list { min-height: 0; }
 #lib-list li { display: flex; align-items: center; gap: 12px; min-height: 52px; border-top: 1px solid var(--line); }
 #lib-list .song { flex: 1; }

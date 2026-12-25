@@ -131,6 +131,8 @@
             <label class="singer cloud-only">Singing as <input id="singer" maxlength="24" autocomplete="nickname" spellcheck="false"></label>
         </form>
 
+        <button class="btn cloud-only" id="btn-browse" type="button">Browse all songs</button>
+
         <div id="results" hidden></div>
 
         <div id="queue-wrap">
@@ -180,6 +182,14 @@
         <button class="btn" id="m-admin" type="button" hidden>Set up admin</button>
         <button class="btn" id="m-leave" type="button">Leave the party</button>
         <button class="quiet cloud-only" id="m-signout" type="button">Sign out</button>
+    </dialog>
+
+    <!-- Every saved song, for anyone at the party -->
+    <dialog id="browse" class="wide" aria-labelledby="browse-title">
+        <header><h2 id="browse-title">All songs</h2><button class="ico" type="button" data-close data-icon="close" aria-label="Close"></button></header>
+        <input id="browse-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Filter by song or artist" aria-label="Filter by song or artist">
+        <p class="small" id="browse-count" role="status"></p>
+        <div id="browse-list"></div>
     </dialog>
 
     <!-- Library -->

@@ -92,6 +92,18 @@ export function tidyTitle(t) {
 
 const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
+// [['A', songs], ['B', songs], ..., ['#', songs]], ignoring accents and any opening quote or bracket
+export function byLetter(songs) {
+    const groups = new Map();
+    songs.map((s) => ({ s, key: fold(s.title).replace(/^[^\p{L}\p{N}]+/u, '') }))
+        .sort((a, b) => a.key.localeCompare(b.key))
+        .forEach(({ s, key }) => {
+            const letter = /^[a-z]/.test(key) ? key[0].toUpperCase() : '#';
+            groups.set(letter, [...(groups.get(letter) || []), s]);
+        });
+    return [...groups].sort(([a], [b]) => (a === '#') - (b === '#') || a.localeCompare(b));
+}
+
 // Every word must appear somewhere in the title or artist; title starts rank first
 export function searchSongs(songs, term, max = 8) {
     const words = fold(term).split(/\s+/).filter(Boolean);
