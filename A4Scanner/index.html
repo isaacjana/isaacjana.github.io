@@ -2,1052 +2,187 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#0b0f14">
-<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>A4 Scanner</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0f14'/%3E%3Crect x='9' y='5' width='14' height='20' rx='1.5' fill='%23fff'/%3E%3Crect x='5' y='15' width='22' height='2.5' rx='1' fill='%2334d399'/%3E%3C/svg%3E">
-<style>
-:root{
-  --bg:#0b0f14; --panel:#151c25; --panel2:#1f2833; --line:#2b3643;
-  --text:#eef2f6; --muted:#9aa7b5; --accent:#34d399; --accent-ink:#04261a;
-  --warn:#fbbf24; --danger:#f87171;
-  --st:env(safe-area-inset-top); --sb:env(safe-area-inset-bottom);
-}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
-  font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none;
-  -webkit-text-size-adjust:100%;-webkit-user-select:none;user-select:none}
-button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0;touch-action:manipulation}
-svg{display:block}
-[hidden]{display:none!important}
-.screen{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg)}
-.ico{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 20px;border-radius:16px;
-  background:var(--panel2);font-weight:650;transition:transform .08s}
-.btn.primary{background:var(--accent);color:var(--accent-ink)}
-.btn:active{transform:scale(.97)}
-.btn:disabled{opacity:.45}
-
-/* ---------- home ---------- */
-#home{overflow:auto;padding:calc(20px + var(--st)) 20px calc(20px + var(--sb))}
-#home .brand{display:flex;align-items:center;gap:10px;color:var(--muted);font-weight:600;font-size:15px}
-#home .brand svg{width:28px;height:28px}
-#home h1{font-size:28px;line-height:1.15;margin:26px 0 18px;letter-spacing:-.01em}
-.choice{display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:18px;border-radius:20px;
-  background:var(--panel);border:1px solid var(--line);margin-bottom:12px;transition:transform .08s,border-color .15s}
-.choice:active{transform:scale(.985);border-color:var(--accent)}
-.choice .pic{width:56px;height:56px;border-radius:14px;background:var(--panel2);display:grid;place-items:center;flex:none}
-.choice .pic svg{width:34px;height:34px}
-.choice b{display:block;font-size:18px}
-.choice span{display:block;color:var(--muted);font-size:14.5px;margin-top:2px}
-.choice .ico{margin-left:auto;color:var(--muted)}
-#resume{width:100%;margin-bottom:12px}
-.tips{margin:14px 0 0;padding:16px 18px;border-radius:20px;background:var(--panel);list-style:none}
-.tips h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px;font-weight:650}
-.tips li{display:flex;gap:12px;align-items:center;padding:7px 0;font-size:15px}
-.tips li i{width:26px;height:26px;border-radius:50%;background:rgba(52,211,153,.15);color:var(--accent);display:grid;place-items:center;
-  font-style:normal;font-weight:700;font-size:13px;flex:none}
-#homeImport{width:100%;margin-top:14px;color:var(--text);background:none;border:1px solid var(--line)}
-#homeErr{color:var(--warn);font-size:14.5px;margin:14px 2px 0}
-.fine{color:var(--muted);font-size:13px;text-align:center;margin:16px 0 0}
-
-/* ---------- camera ---------- */
-#cam{background:#000}
-#video,#overlay{position:absolute;inset:0;width:100%;height:100%}
-#video{object-fit:contain}
-#overlay{pointer-events:none}
-#quad{fill:rgba(251,191,36,.10);stroke:var(--warn);stroke-linejoin:round;transition:stroke .15s,fill .15s}
-#quad.hold{stroke:var(--accent);fill:rgba(52,211,153,.16)}
-#quad.done{stroke:rgba(255,255,255,.75);fill:rgba(255,255,255,.06)}
-#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
-#flash.go{animation:flash .32s ease-out}
-@keyframes flash{from{opacity:.8}to{opacity:0}}
-.camTop{position:relative;z-index:2;display:flex;align-items:center;gap:8px;padding:calc(10px + var(--st)) 12px 26px;
-  background:linear-gradient(rgba(0,0,0,.6),transparent)}
-.round{width:44px;height:44px;border-radius:50%;background:rgba(20,26,34,.6);backdrop-filter:blur(10px);display:grid;place-items:center;flex:none}
-.round[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
-#steps{flex:1;display:flex;justify-content:center;gap:6px;min-width:0}
-.step{display:flex;align-items:center;gap:6px;height:36px;padding:0 13px 0 6px;border-radius:18px;font-size:14px;font-weight:650;
-  background:rgba(20,26,34,.6);backdrop-filter:blur(10px);color:rgba(255,255,255,.6);white-space:nowrap}
-.step i{width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.16);display:grid;place-items:center;font-style:normal;font-size:12.5px}
-.step.on{background:#fff;color:#0b0f14}
-.step.on i{background:#0b0f14;color:#fff}
-.step.ok i{background:var(--accent);color:var(--accent-ink)}
-#autoBtn{width:auto;padding:0 14px;border-radius:22px;font-size:13.5px;font-weight:700;display:flex;gap:6px;align-items:center}
-#autoBtn::before{content:"";width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.4)}
-#autoBtn[aria-pressed=true]::before{background:var(--accent-ink)}
-#hint{position:absolute;z-index:2;left:50%;bottom:calc(150px + var(--sb));transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);
-  background:rgba(11,15,20,.82);backdrop-filter:blur(10px);padding:11px 18px;border-radius:22px;font-size:15.5px;font-weight:600;text-align:center;
-  display:flex;align-items:center;gap:10px;transition:background .2s,color .2s}
-#hint.good{background:var(--accent);color:var(--accent-ink)}
-#hint.flip{background:#fff;color:#0b0f14;font-size:17px;padding:14px 20px}
-#hint .ico{width:22px;height:22px}
-#hint.flip .ico{animation:flipIt 1.6s ease-in-out infinite}
-@keyframes flipIt{0%,20%{transform:rotateY(0)}60%,100%{transform:rotateY(180deg)}}
-.camBottom{position:absolute;z-index:2;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
-  padding:34px 22px calc(18px + var(--sb));background:linear-gradient(transparent,rgba(0,0,0,.72))}
-.side{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:rgba(255,255,255,.85);min-width:64px;min-height:64px;justify-content:center}
-#importBtn{justify-self:start}
-#doneBtn{justify-self:end}
-#doneBtn .thumb{width:44px;height:58px;border-radius:7px;background:#fff center/cover;border:2px solid #fff;position:relative;box-shadow:0 4px 14px rgba(0,0,0,.5)}
-#doneBtn .thumb.pop{animation:pop .35s ease-out}
-@keyframes pop{0%{transform:scale(1.5)}100%{transform:scale(1)}}
-#doneBtn .count{position:absolute;top:-9px;right:-10px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--accent);
-  color:var(--accent-ink);font-size:12.5px;font-weight:800;display:grid;place-items:center}
-#shutter{width:82px;height:82px;position:relative;display:grid;place-items:center}
-#shutter svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
-#shutter circle{fill:none;stroke-width:4}
-#shutter .track{stroke:rgba(255,255,255,.9)}
-#ring{stroke:var(--accent);stroke-linecap:round;stroke-dasharray:238.8;stroke-dashoffset:238.8;transition:stroke-dashoffset .12s linear}
-#shutter b{width:64px;height:64px;border-radius:50%;background:#fff;transition:transform .1s}
-#shutter:active b{transform:scale(.88)}
-#toast{position:fixed;z-index:40;left:16px;right:16px;bottom:calc(96px + var(--sb));margin:auto;max-width:420px;display:flex;align-items:center;gap:12px;
-  background:#fff;color:#0b0f14;border-radius:16px;padding:6px 6px 6px 16px;min-height:52px;font-weight:600;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.45);
-  animation:rise .2s ease-out}
-#toast span{flex:1}
-#toast button{min-height:40px;padding:0 14px;border-radius:12px;background:#0b0f14;color:#fff;font-weight:700;font-size:14.5px}
-#cam #toast{bottom:calc(206px + var(--sb))}
-@keyframes rise{from{transform:translateY(12px);opacity:0}}
-
-/* ---------- review ---------- */
-.bar{display:flex;align-items:center;gap:6px;padding:calc(8px + var(--st)) 10px 8px}
-.bar h2{flex:1;text-align:center;font-size:17px;margin:0}
-.bar button{min-width:44px;min-height:44px;padding:0 10px;border-radius:12px;font-weight:650;display:flex;align-items:center;gap:2px;font-size:15.5px}
-.bar .muted{color:var(--muted)}
-#review .body{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding-bottom:16px}
-#sheets{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 24px 6px;scrollbar-width:none}
-#sheets::-webkit-scrollbar{display:none}
-#sheets .sheetWrap{flex:none;width:100%;display:grid;place-items:center;scroll-snap-align:center}
-#sheets canvas{background:#fff;border-radius:6px;box-shadow:0 12px 34px rgba(0,0,0,.55)}
-#dots{display:flex;justify-content:center;gap:6px;height:18px;align-items:center}
-#dots i{width:6px;height:6px;border-radius:50%;background:var(--line)}
-#dots i.on{background:var(--text)}
-#pageNote{text-align:center;color:var(--muted);font-size:13.5px;margin:0 20px 4px}
-.label{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:650;margin:18px 20px 8px}
-#scanRow{display:flex;gap:10px;overflow-x:auto;padding:2px 20px;scrollbar-width:none}
-#scanRow::-webkit-scrollbar{display:none}
-.scan{flex:none;width:76px;text-align:center;font-size:13px;font-weight:600;color:var(--muted)}
-.scan .t{width:76px;height:100px;border-radius:10px;background:#fff center/cover;border:1px solid var(--line);margin-bottom:5px;position:relative}
-.scan .t::after{content:"";position:absolute;right:5px;bottom:5px;width:22px;height:22px;border-radius:50%;
-  background:rgba(11,15,20,.8) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23fff'%3E%3Ccircle cx='6' cy='12' r='1.8'/%3E%3Ccircle cx='12' cy='12' r='1.8'/%3E%3Ccircle cx='18' cy='12' r='1.8'/%3E%3C/svg%3E") center/16px no-repeat}
-.scan.add .t{background:none;border:1.5px dashed var(--line);display:grid;place-items:center;color:var(--text)}
-.scan.add .t::after{display:none}
-.seg{display:flex;background:var(--panel);border-radius:14px;padding:4px;margin:0 20px}
-.seg button{flex:1;min-height:42px;border-radius:10px;font-size:14.5px;font-weight:600;color:var(--muted);padding:0 6px}
-.seg button[aria-pressed=true]{background:var(--panel2);color:var(--text);box-shadow:0 1px 0 rgba(255,255,255,.06) inset}
-#fname{display:block;width:calc(100% - 40px);margin:0 20px;background:var(--panel);border:1px solid transparent;border-radius:14px;color:var(--text);
-  font:inherit;padding:0 14px;height:50px;-webkit-user-select:text;user-select:text}
-#fname:focus{outline:none;border-color:var(--accent)}
-.foot{display:flex;gap:10px;padding:12px 16px calc(12px + var(--sb));border-top:1px solid var(--line);background:var(--bg)}
-.foot .primary{flex:1}
-#downloadBtn{width:52px;padding:0}
-
-/* ---------- action sheet ---------- */
-#scrim{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;animation:fade .15s}
-@keyframes fade{from{opacity:0}}
-#sheet{width:100%;background:var(--panel);border-radius:22px 22px 0 0;padding:10px 12px calc(12px + var(--sb));animation:rise .2s ease-out}
-#sheet h3{font-size:14px;color:var(--muted);font-weight:650;margin:6px 10px 6px;text-align:center}
-#sheet button{display:flex;align-items:center;gap:14px;width:100%;min-height:54px;padding:0 12px;border-radius:14px;font-size:16.5px;font-weight:550}
-#sheet button:active{background:var(--panel2)}
-#sheet .del{color:var(--danger)}
-#sheet .cancel{justify-content:center;background:var(--panel2);margin-top:6px;font-weight:650}
-
-/* ---------- editor ---------- */
-#editor{z-index:15}
-#edStage{flex:1;position:relative;background:#000;overflow:hidden;touch-action:none}
-#edImg,#edSvg{position:absolute;inset:26px;width:calc(100% - 52px);height:calc(100% - 52px)}
-#edImg{object-fit:contain}
-#edSvg{touch-action:none;overflow:visible}
-#edPoly{fill:rgba(52,211,153,.14);stroke:var(--accent);stroke-linejoin:round}
-#edSvg circle{fill:rgba(52,211,153,.28);stroke:#fff}
-#loupe{position:absolute;top:12px;left:12px;width:132px;height:132px;border-radius:50%;border:3px solid #fff;box-shadow:0 8px 24px rgba(0,0,0,.6);background:#000;pointer-events:none}
-#loupe.right{left:auto;right:12px}
-#edHelp{text-align:center;color:var(--muted);font-size:14px;margin:0;padding:10px 16px 0}
-#busy{position:fixed;inset:0;background:rgba(11,15,20,.72);z-index:50;display:grid;place-items:center;font-weight:650}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-@media (min-width:700px){#home{max-width:520px;margin:auto;position:static;height:100%}}
-</style>
+<meta name="description" content="Scan ID cards, documents and receipts to a clean, searchable A4 PDF. Everything happens in your browser; nothing is uploaded.">
+<meta name="theme-color" content="#0b0f14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="A4 Scanner">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="js/vision.js">
 </head>
 <body>
+<svg hidden>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="12" cy="5.500" r="1.700"/><circle cx="12" cy="12" r="1.700"/><circle cx="12" cy="18.500" r="1.700"/></g></symbol>
+  <symbol id="i-photos" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.500"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="15.500" cy="9.500" r="1.200"/></symbol>
+  <symbol id="i-torch" viewBox="0 0 24 24"><path d="M8 3h8v4l-2 3v10a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V10L8 7zM8 7h8"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 4v4h-4M20 15a8 8 0 0 1-14 3l-2-2M4 20v-4h4"/></symbol>
+  <symbol id="i-flip" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.700-6M20 4v5h-5"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l1.500-2h7L17 8h3v11H4z"/><circle cx="12" cy="13.200" r="3.200"/></symbol>
+  <symbol id="i-crop" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+  <symbol id="i-look" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 13v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 19h14"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 6h14M5 11h14M5 16h9"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+</svg>
 
-<div class="screen" id="home">
-  <div class="brand"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#151c25"/><rect x="9" y="5" width="14" height="20" rx="1.5" fill="#fff"/><rect x="5" y="15" width="22" height="2.5" rx="1" fill="#34d399"/></svg>A4 Scanner</div>
-  <h1>What are you scanning?</h1>
-  <button class="btn primary" id="resume" hidden></button>
-  <button class="choice" id="modeId">
-    <div class="pic"><svg viewBox="0 0 34 34" fill="none"><rect x="3" y="8" width="28" height="18" rx="3" stroke="#34d399" stroke-width="2"/><circle cx="11" cy="15.5" r="3" fill="#34d399"/><path d="M6.5 22c.8-2.2 2.5-3.2 4.5-3.2s3.700 1 4.500 3.200M19 14h8M19 18.500h8M19 23h5" stroke="#34d399" stroke-width="2" stroke-linecap="round"/></svg></div>
-    <div><b>ID card</b><span>Front and back on one A4 page</span></div>
-    <svg class="ico" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
-  </button>
-  <button class="choice" id="modeDoc">
-    <div class="pic"><svg viewBox="0 0 34 34" fill="none"><path d="M9 4h11l6 6v20H9z" stroke="#34d399" stroke-width="2" stroke-linejoin="round"/><path d="M20 4v6h6M13 16h9M13 20.500h9M13 25h6" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-    <div><b>Document</b><span>One or more pages, straightened to A4</span></div>
-    <svg class="ico" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
-  </button>
-  <p id="homeErr" hidden></p>
-  <ul class="tips">
-    <h2>For a clean scan</h2>
-    <li><i>1</i>Put a white A4 sheet on a darker surface</li>
-    <li><i>2</i>Keep the whole sheet inside the picture</li>
-    <li><i>3</i>Keep the shadow of your phone and hand off the sheet</li>
-  </ul>
-  <button class="btn" id="homeImport"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="9.500" r="1.200"/></svg>Use photos instead</button>
-  <p class="fine">Scans stay on this phone. Nothing is uploaded.</p>
-</div>
+<!-- home -->
+<main class="screen" id="home">
+  <div class="wrap">
+    <header class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#151c25"/><rect x="9" y="5" width="14" height="20" rx="1.500" fill="#fff"/><rect x="5" y="15" width="22" height="2.500" rx="1" fill="#34d399"/></svg>
+      <span>A4 Scanner</span>
+      <button class="iconBtn" id="settingsBtn" aria-label="Settings"><svg class="ico"><use href="#i-gear"/></svg></button>
+    </header>
+    <h1>What are you scanning?</h1>
+    <div class="choices">
+      <button class="choice" id="modeId">
+        <span class="pic"><svg viewBox="0 0 34 34" fill="none" aria-hidden="true"><rect x="3" y="8" width="28" height="18" rx="3" stroke="#34d399" stroke-width="2"/><circle cx="11" cy="15.500" r="3" fill="#34d399"/><path d="M6.500 22c.8-2.200 2.500-3.200 4.500-3.200s3.700 1 4.500 3.200M19 14h8M19 18.500h8M19 23h5" stroke="#34d399" stroke-width="2" stroke-linecap="round"/></svg></span>
+        <span class="txt"><b>ID card</b><span>Front and back on one A4 page, true to size</span></span>
+        <svg class="ico"><use href="#i-next"/></svg>
+      </button>
+      <button class="choice" id="modeDoc">
+        <span class="pic"><svg viewBox="0 0 34 34" fill="none" aria-hidden="true"><path d="M9 4h11l6 6v20H9z" stroke="#34d399" stroke-width="2" stroke-linejoin="round"/><path d="M20 4v6h6M13 16h9M13 20.500h9M13 25h6" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span class="txt"><b>Document</b><span>Letters, forms and receipts, one or many pages</span></span>
+        <svg class="ico"><use href="#i-next"/></svg>
+      </button>
+    </div>
+    <p id="homeErr" class="err" role="alert" hidden></p>
+    <button class="btn line" id="homeImport"><svg class="ico"><use href="#i-photos"/></svg><span id="homeImportLbl">Use photos instead</span></button>
 
+    <section id="recent" hidden>
+      <h2 class="label">Recent scans</h2>
+      <ul id="docList"></ul>
+    </section>
+    <section class="tips" id="tips">
+      <h2 class="label">For a clean scan</h2>
+      <ol>
+        <li>Lay it flat on a surface of a different colour</li>
+        <li>Keep all four corners in the picture</li>
+        <li>Hold still. The scan is taken by itself</li>
+      </ol>
+    </section>
+    <p class="fine"><span id="keepNote"></span> <a href="../">All apps</a></p>
+  </div>
+</main>
+
+<!-- camera -->
 <div class="screen" id="cam" hidden>
   <video id="video" playsinline muted autoplay></video>
-  <svg id="overlay" preserveAspectRatio="xMidYMid meet"><polygon id="quad" points="" hidden/></svg>
+  <svg id="overlay" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><polygon id="quad" points="" hidden/></svg>
   <div id="flash"></div>
   <div class="camTop">
-    <button class="round" id="camClose" aria-label="Close camera"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <button class="round" id="camClose" aria-label="Close camera"><svg class="ico"><use href="#i-close"/></svg></button>
     <div id="steps"></div>
-    <button class="round" id="torchBtn" aria-label="Torch" aria-pressed="false" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M8 3h8v4l-2 3v10a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V10L8 7zM8 7h8"/></svg></button>
+    <button class="round" id="zoomBtn" aria-label="Zoom" hidden>1×</button>
+    <button class="round" id="swapBtn" aria-label="Use another camera" hidden><svg class="ico"><use href="#i-swap"/></svg></button>
+    <button class="round" id="torchBtn" aria-label="Torch" aria-pressed="false" hidden><svg class="ico"><use href="#i-torch"/></svg></button>
     <button class="round" id="autoBtn" aria-pressed="true" aria-label="Automatic capture">Auto</button>
   </div>
   <div id="hint" role="status" aria-live="polite" hidden></div>
   <div class="camBottom">
-    <button class="side" id="importBtn"><svg class="ico" viewBox="0 0 24 24" style="width:28px;height:28px"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="9.500" r="1.200"/></svg>Photos</button>
-    <button id="shutter" aria-label="Take the scan now"><svg viewBox="0 0 82 82"><circle class="track" cx="41" cy="41" r="38"/><circle id="ring" cx="41" cy="41" r="38"/></svg><b></b></button>
-    <button class="side" id="doneBtn" hidden><div class="thumb" id="lastThumb"><div class="count" id="count">0</div></div>Done</button>
+    <button class="side" id="importBtn"><svg class="ico"><use href="#i-photos"/></svg>Photos</button>
+    <button id="shutter" aria-label="Take the scan now"><svg viewBox="0 0 82 82" aria-hidden="true"><circle class="track" cx="41" cy="41" r="38"/><circle id="ring" cx="41" cy="41" r="38"/></svg><b></b></button>
+    <button class="side" id="doneBtn" hidden><span class="thumb" id="lastThumb"><span class="count" id="count">0</span></span>Done</button>
   </div>
 </div>
 
+<!-- finished document -->
 <div class="screen" id="review" hidden>
   <div class="bar">
-    <button id="revBack" aria-label="Back to camera"><svg class="ico" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>Scan</button>
-    <h2>Your PDF</h2>
-    <button id="newBtn" class="muted">Start over</button>
+    <button class="iconBtn" id="revBack" aria-label="Back to all scans"><svg class="ico"><use href="#i-back"/></svg></button>
+    <label id="nameBox"><input id="fname" autocomplete="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="done" aria-label="File name"><svg class="ico"><use href="#i-pen"/></svg></label>
+    <button class="iconBtn" id="revMore" aria-label="More options"><svg class="ico"><use href="#i-more"/></svg></button>
   </div>
   <div class="body">
-    <div id="sheets"></div>
-    <div id="dots"></div>
-    <p id="pageNote"></p>
-    <div class="label">Scans · tap to fix</div>
-    <div id="scanRow"></div>
-    <div class="label">Layout</div>
-    <div class="seg" id="layoutSeg"><button data-v="id">ID card</button><button data-v="1">Full pages</button><button data-v="2">Two-up</button></div>
-    <div class="label">Look</div>
-    <div class="seg" id="filterSeg"><button data-v="enhance">Clean</button><button data-v="original">Original</button><button data-v="gray">Grey</button></div>
-    <div class="label">File name</div>
-    <input id="fname" value="scan" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="File name">
+    <div class="previewCol">
+      <div id="sheets" tabindex="0" aria-label="PDF preview"></div>
+      <div id="dots" aria-hidden="true"></div>
+      <p id="pageNote"></p>
+    </div>
+    <div class="optCol">
+      <h2 class="label">Scans <span id="stripHelp">tap to edit</span></h2>
+      <div id="strip"></div>
+      <h2 class="label">Layout</h2>
+      <div class="seg" id="layoutSeg" role="group" aria-label="Layout"></div>
+      <h2 class="label">File size</h2>
+      <div class="seg" id="sizeSeg" role="group" aria-label="File size"><button data-v="small">Small</button><button data-v="standard">Standard</button><button data-v="best">Best</button></div>
+      <div class="rows">
+        <div class="row">
+          <label for="ocrSwitch"><b>Searchable text</b><span id="ocrNote">Search and copy the words in the PDF</span></label>
+          <button class="switch" id="ocrSwitch" role="switch" aria-checked="false" aria-label="Searchable text"></button>
+        </div>
+        <div class="row sub" id="langRow" hidden><label for="lang">Language</label><select id="lang"></select></div>
+        <div class="row stack">
+          <label for="note"><b>Mark the copy</b><span>Printed across every scan, so the copy is harder to misuse</span></label>
+          <input id="note" maxlength="60" placeholder="For example: For bank use only" autocomplete="off" enterkeyhint="done">
+        </div>
+      </div>
+    </div>
   </div>
   <div class="foot">
-    <button class="btn" id="downloadBtn" aria-label="Download PDF" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 19h14"/></svg></button>
-    <button class="btn primary" id="saveBtn"><svg class="ico" viewBox="0 0 24 24"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 13v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/></svg><span id="saveLbl">Save PDF</span></button>
+    <button class="btn" id="downloadBtn" aria-label="Download PDF" hidden><svg class="ico"><use href="#i-down"/></svg></button>
+    <button class="btn primary" id="saveBtn"><svg class="ico"><use href="#i-share"/></svg><span id="saveLbl">Save PDF</span><small id="saveSize"></small></button>
   </div>
 </div>
 
-<div id="scrim" hidden><div id="sheet" role="dialog" aria-modal="true">
-  <h3 id="sheetTitle"></h3>
-  <button data-a="retake"><svg class="ico" viewBox="0 0 24 24"><path d="M4 8h3l1.500-2h7L17 8h3v11H4z"/><circle cx="12" cy="13.200" r="3.200"/></svg>Retake</button>
-  <button data-a="rotate"><svg class="ico" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.700-6M20 4v5h-5"/></svg><span id="rotLbl">Rotate</span></button>
-  <button data-a="adjust"><svg class="ico" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>Adjust corners</button>
-  <button data-a="delete" class="del"><svg class="ico" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>Delete</button>
-  <button data-a="cancel" class="cancel">Cancel</button>
-</div></div>
-
-<div class="screen" id="editor" hidden>
-  <div class="bar"><button id="edCancel" class="muted">Cancel</button><h2>Adjust corners</h2><button id="edDone" style="color:var(--accent)">Done</button></div>
-  <p id="edHelp">Drag each dot onto a corner of the A4 sheet</p>
-  <div id="edStage"><img id="edImg" alt=""><svg id="edSvg" preserveAspectRatio="xMidYMid meet"><polygon id="edPoly"/></svg><canvas id="loupe" width="264" height="264" hidden></canvas></div>
+<!-- one scan -->
+<div class="screen" id="page" hidden>
+  <div class="bar">
+    <button id="pgDone" class="txtBtn"><svg class="ico"><use href="#i-back"/></svg>Done</button>
+    <h2 id="pgTitle"></h2>
+    <button class="iconBtn" id="pgMore" aria-label="More options"><svg class="ico"><use href="#i-more"/></svg></button>
+  </div>
+  <div class="stage" id="pgStage">
+    <canvas id="pgCanvas" role="img" aria-label="Scan"></canvas>
+    <button class="round nav prev" id="pgPrev" aria-label="Previous scan"><svg class="ico"><use href="#i-back"/></svg></button>
+    <button class="round nav next" id="pgNext" aria-label="Next scan"><svg class="ico"><use href="#i-next"/></svg></button>
+    <div class="spin" id="pgSpin" hidden></div>
+  </div>
+  <div class="panel">
+    <div id="looks" role="group" aria-label="Look"></div>
+    <div class="slide"><span>Darker</span><input type="range" id="tone" min="-100" max="100" step="5" value="0" aria-label="Brightness"><span>Lighter</span></div>
+    <button id="applyAll" class="link" hidden>Use this look for all scans</button>
+  </div>
+  <div class="tools">
+    <button id="tCrop"><svg class="ico"><use href="#i-crop"/></svg>Corners</button>
+    <button id="tRotate"><svg class="ico"><use href="#i-flip"/></svg>Rotate</button>
+    <button id="tRetake"><svg class="ico"><use href="#i-camera"/></svg>Retake</button>
+    <button id="tDelete" class="del"><svg class="ico"><use href="#i-trash"/></svg>Delete</button>
+  </div>
 </div>
 
-<div id="toast" role="status" hidden><span></span><button></button></div>
-<div id="busy" hidden>Working…</div>
+<!-- corners -->
+<div class="screen" id="crop" hidden>
+  <div class="bar"><button id="crCancel" class="txtBtn muted">Cancel</button><h2>Corners</h2><button id="crDone" class="txtBtn accent">Done</button></div>
+  <p id="crHelp">Drag the dots onto the corners, or the bars onto the edges</p>
+  <div class="stage" id="crStage"><div id="crBox"><img id="crImg" alt=""><svg id="crSvg"><path id="crShade"/><polygon id="crPoly"/></svg></div><canvas id="loupe" width="264" height="264" hidden></canvas></div>
+  <div class="panel crop">
+    <div class="chips" id="shapeChips" role="group" aria-label="Page size"></div>
+    <div class="two"><button class="btn" id="crAuto">Find corners</button><button class="btn" id="crFull">Whole photo</button></div>
+  </div>
+</div>
+
+<dialog id="menu"><h3 id="menuTitle"></h3><div id="menuItems"></div></dialog>
+<dialog id="textDlg"><div class="bar"><h2>Text</h2><button class="iconBtn" id="textClose" aria-label="Close"><svg class="ico"><use href="#i-close"/></svg></button></div><textarea id="textOut" readonly aria-label="Recognised text"></textarea><button class="btn primary" id="textCopy">Copy text</button></dialog>
+<div id="drop" hidden><div>Drop photos to scan them</div></div>
+<div id="toast" role="status" popover="manual"><span></span><button></button></div>
+<div id="busy" hidden><div class="spin"></div><span id="busyLbl"></span></div>
 <input type="file" id="file" accept="image/*" multiple hidden>
-
-<script>
-'use strict';
-const $ = id => document.getElementById(id);
-const video = $('video'), overlay = $('overlay'), quadEl = $('quad'), hintEl = $('hint');
-
-/* ---------- state ---------- */
-const pages = [];            // {src:Blob, sw, sh, corners:[{x,y}x4], out:Blob, url, w, h, box, flip}
-let filter = 'enhance', layout = 'id', mode = 'id', auto = true;
-let stream = null, cur = 'home', retakeIdx = null;
-const A4 = 297 / 210, LONG_MAX = 2339, LONG_MIN = 1400;   // 2339px = A4 long side at 200 dpi
-
-/* ---------- geometry ---------- */
-const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-// maps unit square (u,v) -> quad c[0..3] given as TL,TR,BR,BL
-function homography(c) {
-  const [p0, p1, p2, p3] = c;
-  const dx1 = p1.x - p2.x, dx2 = p3.x - p2.x, dx3 = p0.x - p1.x + p2.x - p3.x;
-  const dy1 = p1.y - p2.y, dy2 = p3.y - p2.y, dy3 = p0.y - p1.y + p2.y - p3.y;
-  const den = dx1 * dy2 - dx2 * dy1;
-  const g = (dx3 * dy2 - dx2 * dy3) / den, h = (dx1 * dy3 - dx3 * dy1) / den;
-  return [p1.x - p0.x + g * p1.x, p3.x - p0.x + h * p3.x, p0.x,
-          p1.y - p0.y + g * p1.y, p3.y - p0.y + h * p3.y, p0.y, g, h];
-}
-function orderCorners(pts) {
-  const cx = pts.reduce((s, p) => s + p.x, 0) / 4, cy = pts.reduce((s, p) => s + p.y, 0) / 4;
-  const s = pts.slice().sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
-  let k = 0; s.forEach((p, i) => { if (p.x + p.y < s[k].x + s[k].y) k = i; });
-  return [s[k], s[(k + 1) % 4], s[(k + 2) % 4], s[(k + 3) % 4]];
-}
-const isLandscape = c => dist(c[0], c[1]) + dist(c[3], c[2]) > dist(c[1], c[2]) + dist(c[0], c[3]);
-function isConvex(c) {
-  let sign = 0;
-  for (let i = 0; i < 4; i++) {
-    const a = c[i], b = c[(i + 1) % 4], d = c[(i + 2) % 4];
-    const z = (b.x - a.x) * (d.y - b.y) - (b.y - a.y) * (d.x - b.x);
-    if (Math.abs(z) < 1e-6) return false;
-    if (sign && Math.sign(z) !== sign) return false;
-    sign = Math.sign(z);
-  }
-  return true;
-}
-
-/* ---------- paper detection ---------- */
-const dcan = document.createElement('canvas'), dctx = dcan.getContext('2d', { willReadFrequently: true });
-function polyArea(p) { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i].x * q.y - q.x * p[i].y; } return Math.abs(a) / 2; }
-
-// Finds the largest bright, low-saturation blob and fits a quadrilateral to it.
-// Returns {pts (source px, TL,TR,BR,BL), edge, lum, w, h, scale} or null.
-function detect(source, sw, sh, targetW) {
-  const scale = targetW / Math.max(sw, sh), w = Math.round(sw * scale), h = Math.round(sh * scale), n = w * h;
-  dcan.width = w; dcan.height = h;
-  dctx.drawImage(source, 0, 0, w, h);
-  const d = dctx.getImageData(0, 0, w, h).data;
-  const lum = new Uint8Array(n), sat = new Uint8Array(n), hist = new Uint32Array(256);
-  for (let i = 0, j = 0; i < n; i++, j += 4) {
-    const r = d[j], g = d[j + 1], b = d[j + 2];
-    const l = (r * 77 + g * 151 + b * 28) >> 8, mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-    lum[i] = l; sat[i] = mx - mn; hist[l]++;
-  }
-  // Otsu threshold
-  let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
-  let sumB = 0, wB = 0, best = 0, T = 128;
-  for (let i = 0; i < 256; i++) {
-    wB += hist[i]; if (!wB) continue;
-    const wF = n - wB; if (!wF) break;
-    sumB += i * hist[i];
-    const mB = sumB / wB, mF = (sum - sumB) / wF, v = wB * wF * (mB - mF) * (mB - mF);
-    if (v > best) { best = v; T = i; }
-  }
-  const label = new Int32Array(n);            // 0 = unvisited paper, -1 = not paper
-  for (let i = 0; i < n; i++) if (!(lum[i] > T && sat[i] < lum[i] * 0.3 + 22)) label[i] = -1;
-  const stack = new Int32Array(n);
-  let bestId = 0, bestSize = 0, id = 0;
-  for (let s = 0; s < n; s++) {
-    if (label[s] !== 0) continue;
-    let sp = 0, size = 0; id++; stack[sp++] = s; label[s] = id;
-    while (sp) {
-      const p = stack[--sp], x = p % w; size++;
-      if (x > 0 && label[p - 1] === 0) { label[p - 1] = id; stack[sp++] = p - 1; }
-      if (x < w - 1 && label[p + 1] === 0) { label[p + 1] = id; stack[sp++] = p + 1; }
-      if (p >= w && label[p - w] === 0) { label[p - w] = id; stack[sp++] = p - w; }
-      if (p < n - w && label[p + w] === 0) { label[p + w] = id; stack[sp++] = p + w; }
-    }
-    if (size > bestSize) { bestSize = size; bestId = id; }
-  }
-  if (bestSize < n * 0.1) return null;
-  // row extremes -> convex hull
-  const pts = [];
-  for (let y = 0; y < h; y++) {
-    let l = -1, r = -1; const o = y * w;
-    for (let x = 0; x < w; x++) if (label[o + x] === bestId) { if (l < 0) l = x; r = x; }
-    if (l >= 0) { pts.push({ x: l, y }); if (r !== l) pts.push({ x: r + 1, y }); }
-  }
-  let hull = convexHull(pts);
-  if (hull.length < 4) return null;
-  const hullArea = polyArea(hull);
-  while (hull.length > 18) {             // drop the least significant vertices
-    let k = 0, m = Infinity;
-    for (let i = 0; i < hull.length; i++) {
-      const a = hull[(i + hull.length - 1) % hull.length], b = hull[i], c = hull[(i + 1) % hull.length];
-      const t = Math.abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y));
-      if (t < m) { m = t; k = i; }
-    }
-    hull.splice(k, 1);
-  }
-  let q = null, qa = 0; const L = hull.length;
-  for (let a = 0; a < L - 3; a++) for (let b = a + 1; b < L - 2; b++) for (let c = b + 1; c < L - 1; c++) for (let e = c + 1; e < L; e++) {
-    const ar = polyArea([hull[a], hull[b], hull[c], hull[e]]);
-    if (ar > qa) { qa = ar; q = [hull[a], hull[b], hull[c], hull[e]]; }
-  }
-  if (!q || qa < n * 0.1) return null;
-  if (hullArea / qa > 1.12 || bestSize / qa < 0.72) return null;   // not a clean four-sided sheet
-  q = orderCorners(q);
-  if (!isConvex(q)) return null;
-  const a = (dist(q[0], q[1]) + dist(q[3], q[2])) / 2, b = (dist(q[1], q[2]) + dist(q[0], q[3])) / 2;
-  const ratio = Math.max(a, b) / Math.min(a, b);
-  if (ratio < 1.12 || ratio > 1.85) return null;
-  const m = Math.max(2, w * 0.012);
-  const edge = q.some(p => p.x < m || p.y < m || p.x > w - m || p.y > h - m);
-  return { pts: q.map(p => ({ x: p.x / scale, y: p.y / scale })), edge, lum, w, h, scale };
-}
-function convexHull(p) {
-  p.sort((a, b) => a.x - b.x || a.y - b.y);
-  const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
-  const lo = [], up = [];
-  for (const q of p) { while (lo.length > 1 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
-  for (let i = p.length - 1; i >= 0; i--) { const q = p[i]; while (up.length > 1 && cross(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
-  lo.pop(); up.pop();
-  return lo.concat(up);
-}
-
-/* A small brightness fingerprint of what is on the sheet, used to tell
-   "same thing still lying there" from "card flipped / page swapped". */
-const SG = 40;
-function signature(det) {
-  const H = homography(det.pts.map(p => ({ x: p.x * det.scale, y: p.y * det.scale })));
-  const sig = new Float32Array(SG * SG), { lum, w, h } = det;
-  for (let j = 0; j < SG; j++) for (let i = 0; i < SG; i++) {
-    let s = 0;
-    for (let k = 0; k < 4; k++) {
-      const u = (i + 0.25 + 0.5 * (k & 1)) / SG, v = (j + 0.25 + 0.5 * (k >> 1)) / SG, z = H[6] * u + H[7] * v + 1;
-      const x = Math.min(w - 1, Math.max(0, ((H[0] * u + H[1] * v + H[2]) / z) | 0));
-      const y = Math.min(h - 1, Math.max(0, ((H[3] * u + H[4] * v + H[5]) / z) | 0));
-      s += lum[y * w + x];
-    }
-    sig[j * SG + i] = s / 4;
-  }
-  const med = Float32Array.from(sig).sort()[sig.length >> 1] || 1;
-  for (let i = 0; i < sig.length; i++) sig[i] *= 200 / med;
-  return sig;
-}
-function sigDiff(a, b) {           // number of cells that differ, tolerant of 1-cell shifts
-  let cnt = 0;
-  for (let j = 2; j < SG - 2; j++) for (let i = 2; i < SG - 2; i++) {
-    const v = a[j * SG + i]; let m = 255;
-    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) m = Math.min(m, Math.abs(v - b[(j + dj) * SG + i + di]));
-    if (m > 26) cnt++;
-  }
-  return cnt;
-}
-
-/* ---------- warp + filters ---------- */
-function warp(srcData, corners) {
-  const land = isLandscape(corners);
-  const longPx = Math.max(dist(corners[0], corners[1]), dist(corners[3], corners[2]), dist(corners[1], corners[2]), dist(corners[0], corners[3]));
-  const long = Math.round(Math.min(LONG_MAX, Math.max(LONG_MIN, longPx))), short = Math.round(long / A4);
-  const W = land ? long : short, Ht = land ? short : long;
-  const out = new ImageData(W, Ht), o = out.data, s = srcData.data, sw = srcData.width, sh = srcData.height;
-  const H = homography(corners);
-  for (let y = 0, k = 0; y < Ht; y++) {
-    const v = (y + 0.5) / Ht;
-    for (let x = 0; x < W; x++, k += 4) {
-      const u = (x + 0.5) / W, z = H[6] * u + H[7] * v + 1;
-      let fx = (H[0] * u + H[1] * v + H[2]) / z - 0.5, fy = (H[3] * u + H[4] * v + H[5]) / z - 0.5;
-      if (fx < 0) fx = 0; else if (fx > sw - 1.001) fx = sw - 1.001;
-      if (fy < 0) fy = 0; else if (fy > sh - 1.001) fy = sh - 1.001;
-      const x0 = fx | 0, y0 = fy | 0, ax = fx - x0, ay = fy - y0, p = (y0 * sw + x0) * 4, q = p + sw * 4;
-      const w00 = (1 - ax) * (1 - ay), w10 = ax * (1 - ay), w01 = (1 - ax) * ay, w11 = ax * ay;
-      o[k] = s[p] * w00 + s[p + 4] * w10 + s[q] * w01 + s[q + 4] * w11;
-      o[k + 1] = s[p + 1] * w00 + s[p + 5] * w10 + s[q + 1] * w01 + s[q + 5] * w11;
-      o[k + 2] = s[p + 2] * w00 + s[p + 6] * w10 + s[q + 2] * w01 + s[q + 6] * w11;
-      o[k + 3] = 255;
-    }
-  }
-  return out;
-}
-// Evens out lighting and shadows so the paper comes out white, like a flatbed scan.
-function enhance(img, gray, target = 262) {
-  const d = img.data, w = img.width, h = img.height;
-  // 1. paper colour: average of the brighter pixels gives the white balance
-  const gh0 = new Uint32Array(256); let total = 0;
-  for (let p = 0; p < d.length; p += 64) { gh0[(d[p] * 77 + d[p + 1] * 151 + d[p + 2] * 28) >> 8]++; total++; }
-  let thr = 255; for (let acc = 0; thr > 0; thr--) { acc += gh0[thr]; if (acc >= total * 0.4) break; }
-  let sr = 0, sg = 0, sb = 0;
-  for (let p = 0; p < d.length; p += 64) if (((d[p] * 77 + d[p + 1] * 151 + d[p + 2] * 28) >> 8) >= thr) { sr += d[p]; sg += d[p + 1]; sb += d[p + 2]; }
-  const clamp = v => Math.min(1.7, Math.max(0.6, v));
-  const avg = (sr + sg + sb) / 3 || 1, kr = clamp(avg / (sr || 1)), kg = clamp(avg / (sg || 1)), kb = clamp(avg / (sb || 1));
-  // 2. brightness of the paper in each small cell; cells that are mostly coloured (a card, a photo) do not count
-  const cs = Math.max(8, Math.round(Math.min(w, h) / 40)), gw = Math.ceil(w / cs), gh = Math.ceil(h / cs);
-  let map = new Float32Array(gw * gh);
-  const hist = new Uint32Array(256);
-  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
-    hist.fill(0); let cnt = 0, neutral = 0;
-    const x1 = Math.min(w, (gx + 1) * cs), y1 = Math.min(h, (gy + 1) * cs);
-    for (let y = gy * cs; y < y1; y += 2) for (let x = gx * cs; x < x1; x += 2) {
-      const p = (y * w + x) * 4, r = d[p] * kr, g = d[p + 1] * kg, b = d[p + 2] * kb, mx = Math.max(r, g, b);
-      cnt++;
-      if (mx - Math.min(r, g, b) < mx * 0.12 + 8) { neutral++; hist[Math.min(255, (r * 77 + g * 151 + b * 28) >> 8)]++; }
-    }
-    let acc = 0, v = 255; const need = neutral * 0.3;
-    for (; v > 0; v--) { acc += hist[v]; if (acc >= need) break; }
-    map[gy * gw + gx] = neutral < cnt * 0.6 ? 0 : v;
-  }
-  const valid = Array.from(map).filter(v => v > 0).sort((a, b) => a - b);
-  const ref = valid.length ? valid[valid.length >> 1] : 255;
-  // 3. cells covered by an object: blend the paper brightness in smoothly from the cells around them
-  const hole = [];
-  for (let i = 0; i < map.length; i++) if (map[i] <= ref * 0.3) { map[i] = 0; hole.push(i); }
-  for (let it = 0; it < 80 && hole.length; it++) for (const i of hole) {
-    const x = i % gw, y = (i / gw) | 0; let sum = 0, c = 0;
-    if (x > 0 && map[i - 1]) { sum += map[i - 1]; c++; }
-    if (x < gw - 1 && map[i + 1]) { sum += map[i + 1]; c++; }
-    if (y > 0 && map[i - gw]) { sum += map[i - gw]; c++; }
-    if (y < gh - 1 && map[i + gw]) { sum += map[i + gw]; c++; }
-    if (c) map[i] = sum / c;
-  }
-  for (const i of hole) if (!map[i]) map[i] = ref;
-  {
-    const m2 = new Float32Array(map.length);
-    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
-      let s = 0, c = 0;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-        const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= gw || yy >= gh) continue;
-        s += map[yy * gw + xx]; c++;
-      }
-      m2[y * gw + x] = s / c;
-    }
-    map = m2;
-  }
-  const lut = new Uint8ClampedArray(256); for (let i = 0; i < 256; i++) lut[i] = 255 * Math.pow(i / 255, 1.12);
-  for (let y = 0, k = 0; y < h; y++) {
-    const fy = Math.min(gh - 1, Math.max(0, (y + 0.5) / cs - 0.5)), y0 = fy | 0, y1 = Math.min(gh - 1, y0 + 1), ay = fy - y0;
-    for (let x = 0; x < w; x++, k += 4) {
-      const fx = Math.min(gw - 1, Math.max(0, (x + 0.5) / cs - 0.5)), x0 = fx | 0, x1 = Math.min(gw - 1, x0 + 1), ax = fx - x0;
-      const l = (map[y0 * gw + x0] * (1 - ax) + map[y0 * gw + x1] * ax) * (1 - ay) + (map[y1 * gw + x0] * (1 - ax) + map[y1 * gw + x1] * ax) * ay;
-      const g = target / (l || 1);
-      let r = d[k] * kr * g, gg = d[k + 1] * kg * g, b = d[k + 2] * kb * g;
-      r = lut[r > 255 ? 255 : r | 0]; gg = lut[gg > 255 ? 255 : gg | 0]; b = lut[b > 255 ? 255 : b | 0];
-      if (gray) r = gg = b = (r * 77 + gg * 151 + b * 28) >> 8;
-      d[k] = r; d[k + 1] = gg; d[k + 2] = b;
-    }
-  }
-}
-
-// Finds the card (or other coloured / dark object) lying on the sheet and fits a tight, possibly tilted
-// rectangle to it. Soft grey shadows are ignored. Returns {cx, cy, w, h, ang} in page pixels, or null.
-function findObject(img) {
-  const w = 320, k = img.width / w, h = Math.round(img.height / k), n = w * h, s = img.data;
-  const small = new ImageData(w, h), d = small.data;
-  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
-    const p = (Math.min(img.height - 1, (y + 0.5) * k | 0) * img.width + Math.min(img.width - 1, (x + 0.5) * k | 0)) * 4;
-    d[i] = s[p]; d[i + 1] = s[p + 1]; d[i + 2] = s[p + 2]; d[i + 3] = 255;
-  }
-  enhance(small, false, 200);                               // paper lands at ~200 so nothing clips to white
-  const ink = new Uint8Array(n), m = Math.round(w * 0.03);
-  for (let y = m; y < h - m; y++) for (let x = m; x < w - m; x++) {
-    const i = (y * w + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2];
-    const mx = Math.max(r, g, b);
-    if (mx - Math.min(r, g, b) > mx * 0.12 + 7 || ((r * 77 + g * 151 + b * 28) >> 8) < 85) ink[y * w + x] = 1;
-  }
-  const label = new Int32Array(n).fill(-1);               // dilate by one pixel to bridge pale gaps in the card
-  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
-    const p = y * w + x;
-    if (ink[p] || ink[p - 1] || ink[p + 1] || ink[p - w] || ink[p + w]) label[p] = 0;
-  }
-  const stack = new Int32Array(n);
-  let id = 0, bestId = 0, bestSize = 0;
-  for (let st = 0; st < n; st++) {
-    if (label[st] !== 0) continue;
-    let sp = 0, size = 0; id++; stack[sp++] = st; label[st] = id;
-    while (sp) {
-      const p = stack[--sp]; size++;
-      if (label[p - 1] === 0) { label[p - 1] = id; stack[sp++] = p - 1; }
-      if (label[p + 1] === 0) { label[p + 1] = id; stack[sp++] = p + 1; }
-      if (label[p - w] === 0) { label[p - w] = id; stack[sp++] = p - w; }
-      if (label[p + w] === 0) { label[p + w] = id; stack[sp++] = p + w; }
-    }
-    if (size > bestSize) { bestSize = size; bestId = id; }
-  }
-  if (bestSize < n * 0.012) return null;
-  const pts = [];
-  for (let y = 0; y < h; y++) {
-    let l = -1, r = -1; const o = y * w;
-    for (let x = 0; x < w; x++) if (label[o + x] === bestId) { if (l < 0) l = x; r = x; }
-    if (l >= 0) { pts.push({ x: l, y }, { x: r + 1, y }, { x: l, y: y + 1 }, { x: r + 1, y: y + 1 }); }
-  }
-  const hull = convexHull(pts);
-  if (hull.length < 3) return null;
-  let best = null;                                          // smallest enclosing rectangle over all hull edge directions
-  for (let i = 0; i < hull.length; i++) {
-    const a = hull[i], b = hull[(i + 1) % hull.length], len = dist(a, b); if (len < 1e-6) continue;
-    const ux = (b.x - a.x) / len, uy = (b.y - a.y) / len;
-    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
-    for (const q of hull) { const u = q.x * ux + q.y * uy, v = -q.x * uy + q.y * ux; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
-    const area = (u1 - u0) * (v1 - v0);
-    if (!best || area < best.area) best = { area, ux, uy, u0, u1, v0, v1 };
-  }
-  if (best.area > n * 0.6) return null;
-  const { ux, uy } = best, uc = (best.u0 + best.u1) / 2, vc = (best.v0 + best.v1) / 2;
-  let bw = best.u1 - best.u0, bh = best.v1 - best.v0, ang = Math.atan2(uy, ux);
-  if (bh > bw) { [bw, bh] = [bh, bw]; ang += Math.PI / 2; }  // describe it by its long side
-  while (ang > Math.PI / 2) ang -= Math.PI; while (ang <= -Math.PI / 2) ang += Math.PI;
-  if (Math.abs(ang) < 0.012) ang = 0;
-  return { cx: (uc * ux - vc * uy) * k, cy: (uc * uy + vc * ux) * k, w: bw * k, h: bh * k, ang };
-}
-
-const canvasBlob = (c, q) => new Promise(r => c.toBlob(r, 'image/jpeg', q));
-async function blobToCanvas(blob) {
-  const bmp = await createImageBitmap(blob);
-  const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
-  c.getContext('2d').drawImage(bmp, 0, 0); bmp.close && bmp.close();
-  return c;
-}
-// (Re)builds the straightened A4 image for a page from its source photo + corners.
-async function renderPage(pg, srcCanvas) {
-  const sc = srcCanvas || await blobToCanvas(pg.src);
-  const img = warp(sc.getContext('2d').getImageData(0, 0, sc.width, sc.height), pg.corners);
-  pg.box = findObject(img);
-  if (filter !== 'original') enhance(img, filter === 'gray');
-  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
-  c.getContext('2d').putImageData(img, 0, 0);
-  pg.out = await canvasBlob(c, 0.88); pg.w = img.width; pg.h = img.height;
-  if (pg.url) URL.revokeObjectURL(pg.url);
-  pg.url = URL.createObjectURL(pg.out);
-}
-function insetCorners(c, f) {
-  const cx = (c[0].x + c[1].x + c[2].x + c[3].x) / 4, cy = (c[0].y + c[1].y + c[2].y + c[3].y) / 4;
-  return c.map(p => ({ x: p.x + (cx - p.x) * f, y: p.y + (cy - p.y) * f }));
-}
-const fullCorners = (w, h) => insetCorners([{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }], 0.06);
-
-async function addPage(srcCanvas, corners) {
-  const pg = { sw: srcCanvas.width, sh: srcCanvas.height, corners };
-  await renderPage(pg, srcCanvas);
-  pg.src = await canvasBlob(srcCanvas, 0.92);
-  pages.push(pg); refreshBar();
-  return pg;
-}
-
-/* ---------- small helpers ---------- */
-const scanName = i => layout === 'id' || mode === 'id' ? (i % 2 ? 'Back' : 'Front') + (pages.length > 2 || i > 1 ? ' ' + ((i >> 1) + 1) : '') : 'Page ' + (i + 1);
-const ICON = {
-  flip: '<svg class="ico" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.700-6M20 4v5h-5"/></svg>',
-  ok: '<svg class="ico" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg>'
-};
-let hintKey = '';
-function setHint(text, cls, icon) {
-  const key = text + '|' + cls;
-  if (key === hintKey) return; hintKey = key;
-  hintEl.hidden = !text; hintEl.className = cls || '';
-  hintEl.innerHTML = (icon ? ICON[icon] : '') + '<span></span>'; hintEl.lastChild.textContent = text;
-}
-let toastTimer = 0;
-function toast(text, action, fn, ms) {
-  const t = $('toast'); clearTimeout(toastTimer);
-  t.firstElementChild.textContent = text;
-  const b = t.lastElementChild; b.hidden = !action; b.textContent = action || '';
-  b.onclick = () => { t.hidden = true; fn && fn(); };
-  (cur === 'cam' ? $('cam') : document.body).append(t);
-  t.hidden = false; toastTimer = setTimeout(() => { t.hidden = true; }, ms || 4500);
-}
-const busy = async fn => { $('busy').hidden = false; try { return await fn(); } finally { $('busy').hidden = true; } };
-
-/* ---------- navigation ---------- */
-function show(name, fromPop) {
-  cur = name;
-  for (const s of ['home', 'cam', 'review']) $(s).hidden = s !== name;
-  $('toast').hidden = true;
-  if (!fromPop) history.pushState({ s: name }, '');
-}
-function goHome(fromPop) {
-  stopCamera(); retakeIdx = null; show('home', fromPop);
-  const r = $('resume'); r.hidden = !pages.length;
-  r.textContent = pages.length ? `Continue with ${pages.length} scan${pages.length > 1 ? 's' : ''}` : '';
-}
-async function enterCam(fromPop) {
-  show('cam', fromPop); updateCamUI(); resetTracking();
-  if (!stream && !(await startCamera())) { goHome(true); history.replaceState({ s: 'home' }, ''); return; }
-  video.play().catch(() => {});
-}
-history.replaceState({ s: 'home' }, '');
-window.addEventListener('popstate', e => {
-  if (!$('editor').hidden) closeEditor(true);
-  $('scrim').hidden = true;
-  const s = (e.state && e.state.s) || 'home';
-  if (s === 'cam') enterCam(true); else if (s === 'review' && pages.length) openReview(true); else goHome(true);
-});
-
-/* ---------- camera ---------- */
-let prev = null, stable = 0, prevSig = null, lastSig = null, lastShot = 0, smooth = null, lastDet = null, busyShot = false, missed = 0;
-const HOLD = 7, RING = 238.8;
-function resetTracking() { prev = prevSig = smooth = lastDet = null; stable = 0; missed = 0; quadEl.setAttribute('hidden', ''); setRing(0); hintKey = '?'; }
-const setRing = f => { $('ring').style.strokeDashoffset = RING * (1 - Math.min(1, f)); };
-
-async function startCamera() {
-  const err = $('homeErr'); err.hidden = true;
-  try {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('nocam');
-    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } } });
-    video.srcObject = stream; await video.play();
-    const track = stream.getVideoTracks()[0], caps = track.getCapabilities ? track.getCapabilities() : {};
-    $('torchBtn').hidden = !caps.torch; $('torchBtn').setAttribute('aria-pressed', 'false');
-    return true;
-  } catch (e) {
-    stream = null; err.hidden = false;
-    err.textContent = e && e.name === 'NotAllowedError'
-      ? 'The camera is blocked for this page. Allow it in your browser settings, or use photos instead.'
-      : 'The camera could not be opened here. You can still scan from photos.';
-    return false;
-  }
-}
-function stopCamera() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; } }
-$('torchBtn').onclick = async () => {
-  const on = $('torchBtn').getAttribute('aria-pressed') !== 'true';
-  try { await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: on }] }); $('torchBtn').setAttribute('aria-pressed', on); } catch (e) {}
-};
-
-function updateCamUI() {
-  const idx = retakeIdx != null ? retakeIdx : pages.length, steps = $('steps');
-  if (mode === 'id') {
-    const side = idx % 2;
-    steps.innerHTML = ['Front', 'Back'].map((n, i) => `<div class="step ${i === side ? 'on' : i < side ? 'ok' : ''}"><i>${i < side ? '✓' : i + 1}</i>${n}</div>`).join('');
-  } else steps.innerHTML = `<div class="step on"><i>${idx + 1}</i>${retakeIdx != null ? 'Retake' : 'Page'}</div>`;
-  const last = pages[pages.length - 1];
-  $('doneBtn').hidden = !pages.length;
-  $('lastThumb').style.backgroundImage = last ? `url(${last.url})` : '';
-  $('count').textContent = pages.length;
-}
-function refreshBar() { if (cur === 'cam') updateCamUI(); }
-
-setInterval(tick, 110);
-function tick() {
-  if (cur !== 'cam' || document.hidden || !$('editor').hidden || busyShot || !stream || !video.videoWidth) return;
-  const vw = video.videoWidth, vh = video.videoHeight;
-  overlay.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
-  quadEl.setAttribute('stroke-width', Math.max(vw, vh) / 200);
-  const det = detect(video, vw, vh, 260);
-  lastDet = det;
-  const idx = retakeIdx != null ? retakeIdx : pages.length, back = mode === 'id' && idx % 2 === 1;
-  if (!det) {
-    stable = 0; prev = null; prevSig = null; setRing(0);
-    if (++missed > 3) {
-      smooth = null; quadEl.setAttribute('hidden', '');
-      setHint(mode === 'id' ? `Place the card ${back ? 'back' : 'front'} side up on a white A4 sheet` : 'Point at a white A4 sheet on a darker surface');
-    }
-    return;
-  }
-  missed = 0;
-  smooth = smooth ? smooth.map((p, i) => ({ x: p.x + (det.pts[i].x - p.x) * 0.6, y: p.y + (det.pts[i].y - p.y) * 0.6 })) : det.pts;
-  quadEl.removeAttribute('hidden');
-  quadEl.setAttribute('points', smooth.map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' '));
-  const diag = Math.hypot(vw, vh), sig = signature(det);
-  const moved = prev ? Math.max(...det.pts.map((p, i) => dist(p, prev[i]))) / diag : 1;
-  const calm = moved < 0.012 && prevSig && sigDiff(sig, prevSig) < 8;
-  stable = calm ? stable + 1 : 0; prev = det.pts; prevSig = sig;
-  const fresh = !lastSig || sigDiff(sig, lastSig) >= 12;
-  quadEl.classList.toggle('hold', stable > 1 && fresh);
-  quadEl.classList.toggle('done', !fresh);
-  if (det.edge) { stable = 0; setRing(0); setHint('Move back so the whole sheet is in view'); return; }
-  if (!fresh) {
-    setRing(0);
-    if (back) setHint('Now flip the card over', 'flip', 'flip');
-    else setHint(mode === 'id' ? 'Saved. Place the next card, or tap Done' : 'Saved. Swap in the next page, or tap Done', '', 'ok');
-    return;
-  }
-  if (!auto) { setRing(0); setHint('Sheet found. Tap the button to scan', 'good'); return; }
-  setRing(stable / HOLD);
-  setHint('Hold still…', 'good');
-  if (stable >= HOLD && Date.now() - lastShot > 1200) capture(true);
-}
-
-async function capture(isAuto) {
-  if (busyShot || !video.videoWidth) return;
-  busyShot = true;
-  try {
-    const c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight;
-    c.getContext('2d').drawImage(video, 0, 0);
-    const det = detect(c, c.width, c.height, 800) || lastDet;     // re-detect at higher resolution for accurate corners
-    if (!det && isAuto) return;
-    $('flash').classList.remove('go'); void $('flash').offsetWidth; $('flash').classList.add('go');
-    navigator.vibrate && navigator.vibrate(30);
-    const pg = await addPage(c, det ? insetCorners(det.pts, 0.006) : fullCorners(c.width, c.height));
-    let idx = pages.length - 1;
-    if (retakeIdx != null) {                                       // replace the scan being retaken
-      pages.pop(); pg.flip = pages[retakeIdx].flip; URL.revokeObjectURL(pages[retakeIdx].url);
-      pages[retakeIdx] = pg; idx = retakeIdx;
-    }
-    lastSig = det ? signature(det) : null; lastShot = Date.now(); stable = 0; setRing(0);
-    updateCamUI();
-    $('lastThumb').classList.remove('pop'); void $('lastThumb').offsetWidth; $('lastThumb').classList.add('pop');
-    if (!det) { openEditor(pg, retakeIdx == null); retakeIdx = null; return; }   // no sheet found: mark the corners by hand
-    const finished = retakeIdx != null || (mode === 'id' && pages.length % 2 === 0);
-    retakeIdx = null;
-    if (finished) setTimeout(() => cur === 'cam' && openReview(), 450);
-    else toast(`${scanName(idx)} saved`, 'Retake', () => {
-      const i = pages.indexOf(pg); if (i < 0) return;
-      URL.revokeObjectURL(pg.url); pages.splice(i, 1); lastSig = null; updateCamUI();
-    }, 3500);
-  } finally { busyShot = false; }
-}
-
-/* ---------- photo import ---------- */
-async function importFiles(files) {
-  let manual = null;
-  await busy(async () => {
-    for (const f of files) {
-      let bmp;
-      try { bmp = await createImageBitmap(f, { imageOrientation: 'from-image' }); } catch (e) { continue; }
-      const k = Math.min(1, 3200 / Math.max(bmp.width, bmp.height));
-      const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-      const det = detect(c, c.width, c.height, 800);
-      const pg = await addPage(c, det ? insetCorners(det.pts, 0.006) : fullCorners(c.width, c.height));
-      if (!det) manual = manual || pg;
-    }
-  });
-  $('file').value = '';
-  if (!pages.length) return;
-  openReview();
-  if (manual) { openEditor(manual, false); toast('No sheet was found in a photo. Mark its corners.'); }
-}
-
-/* ---------- PDF layout (shared by the preview and the file) ---------- */
-const PW = 595.28, PH = 841.89;
-function computeSheets() {
-  const sheets = [];                                  // each: {w, h, items:[{pg, m:[a b c d e f], clip?}]}
-  if (layout === 'id') {
-    // card from each scan, cropped, straightened and kept at true size: first on top, second below
-    for (let i = 0; i < pages.length; i += 2) {
-      const items = pages.slice(i, i + 2).map((pg, j) => {
-        const b = pg.box || { cx: pg.w / 2, cy: pg.h / 2, w: pg.w, h: pg.h, ang: 0 };
-        let k = (pg.w > pg.h ? PH : PW) / pg.w;               // points per pixel at true size
-        const pad = pg.box ? 6 : 0;                           // about 2 mm of paper around the card
-        k *= Math.min(1, (PW * 0.94 - 2 * pad) / (b.w * k), (PH / 2 * 0.94 - 2 * pad) / (b.h * k));
-        const cx = PW / 2, cy = PH * (j ? 0.27 : 0.73), bw = b.w * k + 2 * pad, bh = b.h * k + 2 * pad;
-        const ang = b.ang + (pg.flip ? Math.PI : 0), c = Math.cos(ang) * k, sn = Math.sin(ang) * k;
-        return { pg, clip: [cx - bw / 2, cy - bh / 2, bw, bh],
-          m: [c * pg.w, sn * pg.w, -sn * pg.h, c * pg.h, cx - c * b.cx + sn * (pg.h - b.cy), cy - sn * b.cx - c * (pg.h - b.cy)] };
-      });
-      sheets.push({ w: PW, h: PH, items });
-    }
-  } else if (layout === '2') {
-    for (let i = 0; i < pages.length; i += 2) {
-      const items = pages.slice(i, i + 2).map((pg, j) => {
-        const k = Math.min(PH / 2 / pg.w, PW / pg.h), w = pg.w * k, h = pg.h * k;
-        return { pg, m: [w, 0, 0, h, j * PH / 2 + (PH / 2 - w) / 2, (PW - h) / 2] };
-      });
-      sheets.push({ w: PH, h: PW, items });
-    }
-  } else for (const pg of pages) {
-    const land = pg.w > pg.h, w = land ? PH : PW, h = land ? PW : PH;
-    sheets.push({ w, h, items: [{ pg, m: [w, 0, 0, h, 0, 0] }] });
-  }
-  return sheets;
-}
-async function buildPdf() {
-  const enc = new TextEncoder(), parts = [], offs = [], f = v => v.toFixed(2);
-  let len = 0;
-  const put = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
-  const obj = (n, body, data) => {
-    offs[n] = len; put(`${n} 0 obj\n${body}\n`);
-    if (data) { put('stream\n'); put(data); put('\nendstream\n'); }
-    put('endobj\n');
-  };
-  put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
-  const sheets = computeSheets();
-  let n = 3; const kids = [], imgNo = new Map();
-  for (const pg of pages) {
-    const bytes = new Uint8Array(await pg.out.arrayBuffer());
-    imgNo.set(pg, n);
-    obj(n++, `<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>`, bytes);
-  }
-  for (const s of sheets) {
-    const content = enc.encode(s.items.map((it, j) => `q ${it.clip ? it.clip.map(f).join(' ') + ' re W n ' : ''}${it.m.map(f).join(' ')} cm /Im${j} Do Q`).join('\n'));
-    const xo = s.items.map((it, j) => `/Im${j} ${imgNo.get(it.pg)} 0 R`).join(' ');
-    obj(n, `<< /Length ${content.length} >>`, content);
-    obj(n + 1, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(s.w)} ${f(s.h)}] /Resources << /XObject << ${xo} >> >> /Contents ${n} 0 R >>`);
-    kids.push(n + 1); n += 2;
-  }
-  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
-  obj(2, `<< /Type /Pages /Count ${kids.length} /Kids [${kids.map(k => k + ' 0 R').join(' ')}] >>`);
-  const xref = len;
-  put(`xref\n0 ${n}\n0000000000 65535 f \n`);
-  for (let i = 1; i < n; i++) put(String(offs[i]).padStart(10, '0') + ' 00000 n \n');
-  put(`trailer\n<< /Size ${n} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
-  return new Blob(parts, { type: 'application/pdf' });
-}
-
-/* ---------- review ---------- */
-let pdfReady = null, drawGen = 0;
-async function pageImg(pg) {
-  if (pg._imgUrl !== pg.url) {
-    const im = new Image(); im.src = pg.url; await im.decode();
-    pg._img = im; pg._imgUrl = pg.url;
-  }
-  return pg._img;
-}
-async function drawSheet(cv, sheet, cssW) {
-  const s = cssW * Math.min(2, window.devicePixelRatio || 1) / sheet.w;
-  cv.width = Math.round(sheet.w * s); cv.height = Math.round(sheet.h * s);
-  cv.style.width = cssW + 'px'; cv.style.height = cssW * sheet.h / sheet.w + 'px';
-  const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height);
-  for (const it of sheet.items) {
-    const im = await pageImg(it.pg);
-    x.save(); x.setTransform(s, 0, 0, -s, 0, cv.height);            // PDF space: origin bottom-left, y up
-    if (it.clip) { x.beginPath(); x.rect(...it.clip); x.clip(); }
-    x.transform(...it.m); x.transform(1, 0, 0, -1, 0, 1);
-    x.drawImage(im, 0, 0, 1, 1); x.restore();
-  }
-}
-function openReview(fromPop) {
-  if (!pages.length) return goHome(fromPop);
-  if (cur !== 'review') show('review', fromPop);
-  video.pause();
-  refreshReview();
-}
-async function refreshReview() {
-  const gen = ++drawGen, sheets = computeSheets(), box = $('sheets');
-  pdfReady = buildPdf(); pdfReady.catch(() => {});
-  document.querySelectorAll('#layoutSeg button, #filterSeg button').forEach(b =>
-    b.setAttribute('aria-pressed', b.dataset.v === (b.parentNode.id === 'layoutSeg' ? layout : filter)));
-  const maxH = Math.max(220, window.innerHeight * 0.42), availW = Math.min(window.innerWidth, 560) - 48;
-  box.textContent = ''; $('dots').textContent = '';
-  for (const [i, sh] of sheets.entries()) {
-    const wrap = document.createElement('div'); wrap.className = 'sheetWrap';
-    const cv = document.createElement('canvas'); wrap.append(cv); box.append(wrap);
-    cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', `PDF page ${i + 1} of ${sheets.length}`);
-    drawSheet(cv, sh, Math.min(availW, maxH * sh.w / sh.h)).catch(() => {});
-    if (sheets.length > 1) { const d = document.createElement('i'); if (!i) d.className = 'on'; $('dots').append(d); }
-  }
-  box.scrollLeft = 0;
-  const odd = layout !== '1' && pages.length % 2;
-  $('pageNote').textContent = `${sheets.length} A4 page${sheets.length > 1 ? 's' : ''}` +
-    (layout === 'id' ? odd ? ' · back side not scanned yet' : ' · cards at actual size' : '');
-  const row = $('scanRow'); row.textContent = '';
-  pages.forEach((pg, i) => {
-    const b = document.createElement('button'); b.className = 'scan';
-    b.innerHTML = '<div class="t"></div>'; b.firstChild.style.backgroundImage = `url(${pg.url})`;
-    b.append(scanName(i)); b.onclick = () => openActions(i); row.append(b);
-  });
-  const add = document.createElement('button'); add.className = 'scan add';
-  add.innerHTML = '<div class="t"><svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>';
-  add.append(layout === 'id' && odd ? 'Add back' : 'Add'); add.onclick = () => enterCam(); row.append(add);
-  if (gen !== drawGen) return;
-}
-$('sheets').onscroll = () => {
-  const box = $('sheets'), i = Math.round(box.scrollLeft / box.clientWidth);
-  [...$('dots').children].forEach((d, j) => d.classList.toggle('on', i === j));
-};
-$('layoutSeg').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.v !== layout) { layout = b.dataset.v; refreshReview(); } };
-$('filterSeg').onclick = async e => {
-  const b = e.target.closest('button'); if (!b || b.dataset.v === filter) return;
-  filter = b.dataset.v;
-  await busy(async () => { for (const pg of pages) await renderPage(pg); });
-  refreshReview();
-};
-
-/* per-scan actions */
-let actIdx = -1;
-function openActions(i) {
-  actIdx = i; $('sheetTitle').textContent = scanName(i); $('toast').hidden = true;
-  $('rotLbl').textContent = layout === 'id' ? 'Turn card upside down' : 'Rotate a quarter turn';
-  $('scrim').hidden = false;
-}
-$('scrim').onclick = async e => {
-  const b = e.target.closest('button'), i = actIdx, pg = pages[i];
-  if (!b && e.target !== $('scrim')) return;
-  $('scrim').hidden = true;
-  if (!b || !pg) return;
-  const a = b.dataset.a;
-  if (a === 'retake') { retakeIdx = i; lastSig = null; enterCam(); }
-  else if (a === 'adjust') openEditor(pg, false);
-  else if (a === 'rotate') {
-    if (layout === 'id') pg.flip = !pg.flip;
-    else { pg.corners = [pg.corners[3], pg.corners[0], pg.corners[1], pg.corners[2]]; await busy(() => renderPage(pg)); }
-    refreshReview();
-  } else if (a === 'delete') {
-    const name = scanName(i);
-    pages.splice(i, 1); lastSig = null;
-    if (pages.length) refreshReview(); else goHome();
-    toast(`${name} deleted`, 'Undo', () => { pages.splice(Math.min(i, pages.length), 0, pg); cur === 'review' ? refreshReview() : openReview(); });
-  }
-};
-
-/* save / share */
-const pdfName = () => ($('fname').value.trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/\.pdf$/i, '') || 'scan') + '.pdf';
-let canShare = false;
-try { canShare = !!(navigator.canShare && navigator.canShare({ files: [new File([''], 'a.pdf', { type: 'application/pdf' })] })); } catch (e) {}
-// phones get the system share sheet (Save to Files, WhatsApp, Mail, Print); elsewhere it is a plain download
-const useShare = canShare && matchMedia('(pointer:coarse)').matches;
-$('downloadBtn').hidden = !useShare;
-$('saveLbl').textContent = useShare ? 'Save or share PDF' : 'Download PDF';
-function download(blob) {
-  const url = URL.createObjectURL(blob), a = document.createElement('a');
-  a.href = url; a.download = pdfName(); document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
-  toast('PDF saved to your downloads');
-}
-$('downloadBtn').onclick = async () => download(await pdfReady);
-$('saveBtn').onclick = async () => {
-  const blob = await pdfReady;
-  if (!useShare) return download(blob);
-  try { await navigator.share({ files: [new File([blob], pdfName(), { type: 'application/pdf' })] }); }
-  catch (e) { if (e.name !== 'AbortError') download(blob); }
-};
-
-/* ---------- corner editor ---------- */
-let ed = null;
-function openEditor(pg, isNew) {
-  ed = { pg, isNew, corners: pg.corners.map(p => ({ ...p })), url: URL.createObjectURL(pg.src) };
-  $('edImg').src = ed.url;
-  const svg = $('edSvg'); svg.setAttribute('viewBox', `0 0 ${pg.sw} ${pg.sh}`);
-  svg.querySelectorAll('circle').forEach(c => c.remove());
-  const r = Math.max(pg.sw, pg.sh) * 0.04;
-  $('edPoly').setAttribute('stroke-width', r / 9);
-  ed.corners.forEach(p => {
-    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    c.setAttribute('r', r); c.setAttribute('stroke-width', r / 9);
-    const move = e => {
-      const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
-      p.x = Math.min(pg.sw, Math.max(0, pt.x)); p.y = Math.min(pg.sh, Math.max(0, pt.y)); drawEd(); drawLoupe(p, e);
-    };
-    c.onpointerdown = e => { c.setPointerCapture(e.pointerId); e.preventDefault(); move(e); };
-    c.onpointermove = e => { if (c.hasPointerCapture(e.pointerId)) move(e); };
-    c.onpointerup = c.onpointercancel = () => { $('loupe').hidden = true; };
-    svg.append(c);
-  });
-  drawEd(); $('loupe').hidden = true; $('editor').hidden = false;
-}
-function drawEd() {
-  $('edPoly').setAttribute('points', ed.corners.map(p => p.x + ',' + p.y).join(' '));
-  $('edSvg').querySelectorAll('circle').forEach((c, i) => { c.setAttribute('cx', ed.corners[i].x); c.setAttribute('cy', ed.corners[i].y); });
-}
-function drawLoupe(p, e) {                     // magnified view of what is under the finger
-  const lp = $('loupe'), x = lp.getContext('2d'), im = $('edImg'), S = lp.width;
-  if (!im.naturalWidth) return;
-  const box = $('edStage').getBoundingClientRect();
-  lp.classList.toggle('right', e.clientX - box.left < box.width / 2 && e.clientY - box.top < 190);
-  lp.hidden = false;
-  const R = Math.max(ed.pg.sw, ed.pg.sh) * 0.045, k = im.naturalWidth / ed.pg.sw;
-  x.fillStyle = '#000'; x.fillRect(0, 0, S, S);
-  x.drawImage(im, (p.x - R) * k, (p.y - R) * k, 2 * R * k, 2 * R * k, 0, 0, S, S);
-  x.strokeStyle = '#34d399'; x.lineWidth = 3; x.beginPath();
-  x.moveTo(S / 2, S / 2 - 26); x.lineTo(S / 2, S / 2 + 26); x.moveTo(S / 2 - 26, S / 2); x.lineTo(S / 2 + 26, S / 2); x.stroke();
-}
-function closeEditor(cancel) {
-  if (cancel && ed.isNew) { const i = pages.indexOf(ed.pg); if (i >= 0) pages.splice(i, 1); updateCamUI(); }
-  URL.revokeObjectURL(ed.url); $('editor').hidden = true; ed = null;
-}
-$('edCancel').onclick = () => { closeEditor(true); if (cur === 'review') refreshReview(); };
-$('edDone').onclick = async () => {
-  const c = orderCorners(ed.corners);
-  if (!isConvex(c)) { toast('The four dots need to form a four-sided shape'); return; }
-  const top = ed.pg.corners[0]; let k = 0; c.forEach((p, i) => { if (dist(p, top) < dist(c[k], top)) k = i; });   // keep the page's current top
-  const pg = ed.pg; pg.corners = [c[k], c[(k + 1) % 4], c[(k + 2) % 4], c[(k + 3) % 4]];
-  await busy(() => renderPage(pg));
-  closeEditor(false); openReview();
-};
-
-/* ---------- wiring ---------- */
-$('fname').value = 'scan-' + new Date().toLocaleDateString('en-CA');
-$('fname').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
-$('modeId').onclick = () => { mode = 'id'; layout = 'id'; enterCam(); };
-$('modeDoc').onclick = () => { mode = 'doc'; layout = '1'; enterCam(); };
-$('resume').onclick = () => openReview();
-$('homeImport').onclick = $('importBtn').onclick = () => $('file').click();
-$('file').onchange = e => e.target.files.length && importFiles([...e.target.files]);
-$('shutter').onclick = () => capture(false);
-$('autoBtn').onclick = () => { auto = !auto; $('autoBtn').setAttribute('aria-pressed', auto); stable = 0; setRing(0); };
-$('doneBtn').onclick = () => openReview();
-$('camClose').onclick = () => { retakeIdx = null; pages.length ? openReview() : goHome(); };
-$('revBack').onclick = () => enterCam();
-$('newBtn').onclick = () => {
-  if (!confirm('Delete these scans and start over?')) return;
-  pages.forEach(p => URL.revokeObjectURL(p.url)); pages.length = 0; lastSig = null; goHome();
-};
-document.addEventListener('visibilitychange', () => { if (!document.hidden && cur === 'cam' && stream) video.play().catch(() => {}); });
-let lastW = window.innerWidth;
-window.addEventListener('resize', () => { if (window.innerWidth !== lastW) { lastW = window.innerWidth; if (cur === 'review') refreshReview(); } });
-window.addEventListener('beforeunload', e => { if (pages.length) { e.preventDefault(); e.returnValue = ''; } });
-</script>
+<noscript><p style="padding:24px">A4 Scanner needs JavaScript: all processing happens in your browser.</p></noscript>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>
