@@ -11,8 +11,20 @@ export const blank = () => ({
   days: {},           // 'YYYY-MM-DD' → { water, walk, kg, meals }
   checks: [],         // { day, push, squat, plank, pull }
   live: null,         // a workout left half-way
-  prefs: { voice: 'full', count: true, rest: 1, theme: 'auto', unit: 'kg' },
+  skips: [],          // plan sessions skipped on purpose: { b, w, type, at }
+  goals: [],          // sessions a week over time: { from, n }
+  prefs: { voice: 'full', count: true, rest: 1, speed: 1, pace: {}, theme: 'auto', unit: 'kg' },
 });
+
+// Saves from before plan changes were tracked: note where each session sat in the plan.
+export function upgrade(s, raw = s) {
+  if (raw.goals?.length || !s.profile) return s;
+  const d = s.profile.days.length, moved = s.log.some((l) => l.i === -1);
+  s.log.forEach((l) => { if (l.i >= 0 && l.b == null) { l.b = Math.floor(l.i / (d * 4)); l.w = Math.floor(l.i / d) % 4; } });
+  if (!moved) for (let i = 0; i < s.next; i++) if (!s.log.some((l) => l.i === i)) s.skips.push({ skip: true, b: Math.floor(i / (d * 4)), w: Math.floor(i / d) % 4, at: (s.log.find((l) => l.i > i)?.at || Date.now()) - 1 });
+  s.goals = [{ from: s.start || dayKey(), n: d }];
+  return s;
+}
 
 let demo = false;
 export let state = load();
@@ -20,7 +32,7 @@ export let state = load();
 function load() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY));
-    if (raw && raw.v === 1) return { ...blank(), ...raw, prefs: { ...blank().prefs, ...raw.prefs } };
+    if (raw && raw.v === 1) return upgrade({ ...blank(), ...raw, prefs: { ...blank().prefs, ...raw.prefs } }, raw);
   } catch (e) { /* private mode or damaged data: start clean */ }
   return blank();
 }
@@ -32,14 +44,14 @@ export function save() {
 }
 export const isDemo = () => demo;
 // Sample data is kept in memory only, so it can never touch a real plan.
-export function enterDemo(data) { demo = true; state = data; }
+export function enterDemo(data) { demo = true; state = upgrade(data); }
 export function leaveDemo() { demo = false; state = load(); }
 export function reset() { state = blank(); save(); }
 
 export function importBackup(text) {
   const raw = JSON.parse(text);
   if (!raw || raw.v !== 1 || !raw.profile || !Array.isArray(raw.log) || !Array.isArray(raw.profile.days)) throw new Error('not a backup');
-  state = { ...blank(), ...raw, live: null, prefs: { ...blank().prefs, ...raw.prefs } };
+  state = upgrade({ ...blank(), ...raw, live: null, prefs: { ...blank().prefs, ...raw.prefs } }, raw);
   save();
 }
 

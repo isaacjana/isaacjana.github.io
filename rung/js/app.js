@@ -1,7 +1,7 @@
 import { state, save, saveFailed, isDemo, enterDemo, leaveDemo, reset, importBackup, day, editDay, dayKey, addDays, daysBetween, fmt, fromKey, monday, latestWeight } from './store.js';
 import { MOVES, LANES, byGroup } from './moves.js';
 import { Figure, still } from './figure.js';
-import { startLevels, current, rungs, planned, build, checkIn, estimate, slot, titleOf, perBlock, perWeek, dates, weekStats, weekStreak, WEEKS, neighbour, amount, stepFor } from './plan.js';
+import { startLevels, current, rungs, planned, build, checkIn, estimate, slot, titleOf, perBlock, perWeek, dates, weekStats, weekStreak, WEEKS, neighbour, amount, tiers, tier, fullName, version, repSecs, isTop, ceiling, bests, bestKey } from './plan.js';
 import { MEALS, targets, sum } from './food.js';
 import { Player, CheckIn, howTo } from './player.js';
 import { $, esc, icon, toast, sheet, closeSheets, choices, stepper, low } from './ui.js';
@@ -10,7 +10,7 @@ import { sample } from './demo.js';
 const root = $('#root');
 const PREVIEW = document.documentElement.dataset.preview === '1'; // downloads are blocked inside a preview frame
 const TABS = [['today', 'Today'], ['plan', 'Plan'], ['moves', 'Moves'], ['food', 'Food'], ['progress', 'Progress']];
-let tab = 'today', minutes = null, draft = null, mealFilter = 'all';
+let tab = 'today', minutes = null, draft = null, mealFilter = 'all', allBests = false;
 
 const mins = (secs) => Math.max(1, Math.round(secs / 60));
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -23,11 +23,12 @@ const theme = () => {
   if (t === 'auto') delete r.dataset.theme; else r.dataset.theme = t;
 };
 const thumb = (m, cls = '') => `<span class="thumb ${cls}">${still(m.anim)}</span>`;
-const keyName = (key) => (key.startsWith('x:') ? MOVES[key.slice(2)].name : LANES[key]?.name || 'Cardio');
+const nameOf = (m, x) => fullName(m, x, state.profile);
+const score = (m, n) => `${n} ${m.type === 'hold' ? 's' : n === 1 ? 'rep' : 'reps'}`;
 
 // ---------- sessions ----------
 function session() {
-  const key = [state.next, minutes, JSON.stringify(state.profile), JSON.stringify(state.levels), state.prefs.rest, dayKey()].join('|');
+  const key = [state.next, minutes, JSON.stringify(state.profile), JSON.stringify(state.levels), state.prefs.rest, state.prefs.speed, JSON.stringify(state.prefs.pace), dayKey()].join('|');
   if (draft?.key !== key) draft = { key, s: planned(state, state.next, minutes) };
   return draft.s;
 }
@@ -96,16 +97,16 @@ function plan() {
   const size = perBlock(state.profile), per = perWeek(state.profile), block = Math.floor(state.next / size), first = block * size;
   const ahead = dates(state, size);
   const weeks = WEEKS.map((w, wi) => {
-    const rows = Array.from({ length: per }, (_, n) => {
-      const i = first + wi * per + n, sl = slot(state, i), log = state.log.find((l) => l.i === i);
-      const past = i < state.next, next = i === state.next, when = past ? log?.day : ahead[i - state.next];
-      const label = when ? fmt(when, { weekday: 'short', day: 'numeric', month: 'short' }) : 'Skipped';
-      const x = past ? null : planned(state, i);
-      return `<li><button class="item ${past ? 'past' : ''} ${next ? 'next' : ''}" data-act="${past ? (log ? 'log' : '') : 'peek'}" data-v="${past ? state.log.indexOf(log) : i}" ${past && !log ? 'disabled' : ''}>
-        <i class="mark">${past && log ? icon('check') : n + 1}</i><span><b>${esc(titleOf(sl.type, state))}</b><small>${label}${past ? (log ? `, ${mins(log.secs)} min` : '') : `, ${sl.type === 'check' ? 'about 8' : mins(x.secs)} min`}</small></span>${next ? '<em>Next</em>' : icon('right')}</button></li>`;
-    }).join('');
-    const nowWeek = Math.floor((state.next - first) / per) === wi;
-    return `<section class="week ${nowWeek ? 'now' : ''}"><h2>Week ${wi + 1}: ${w.name}</h2><p>${w.note}</p><ol class="list">${rows}</ol></section>`;
+    // What happened comes from the record, what's ahead from the plan, so changing the plan never rewrites the past.
+    const here = (e) => e.b === block && e.w === wi, short = (k) => fmt(k, { weekday: 'short', day: 'numeric', month: 'short' });
+    const past = [...state.log.filter(here), ...state.skips.filter(here)].sort((a, b) => a.at - b.at);
+    const row = (n, cls, act, v, title, note, end) => `<li><button class="item ${cls}" data-act="${act}" data-v="${v}" ${act ? '' : 'disabled'}><i class="mark">${cls === 'past' ? icon('check') : n}</i><span><b>${esc(title)}</b><small>${note}</small></span>${end}</button></li>`;
+    const rows = past.map((e, n) => (e.skip ? row(n + 1, '', '', '', e.type ? titleOf(e.type, state) : 'Workout', 'Skipped', '') : row(n + 1, 'past', 'log', state.log.indexOf(e), e.title, `${short(e.day)}, ${mins(e.secs)} min`, icon('right'))));
+    for (let i = Math.max(state.next, first + wi * per); i < first + (wi + 1) * per; i++) {
+      const sl = slot(state, i), next = i === state.next, when = ahead[i - state.next];
+      rows.push(row(rows.length + 1, next ? 'next' : '', 'peek', i, titleOf(sl.type, state), `${short(when)}, ${sl.type === 'check' ? 'about 8' : mins(planned(state, i).secs)} min`, next ? '<em>Next</em>' : icon('right')));
+    }
+    return `<section class="week"><h2>Week ${wi + 1}: ${w.name}</h2><p>${w.note}</p>${rows.length ? `<ol class="list">${rows.join('')}</ol>` : '<p class="empty">Done before you changed your plan. Those workouts are in Progress.</p>'}</section>`;
   }).join('');
   const p = state.profile;
   return `${head('Plan')}<section class="lead"><p>Block ${block + 1}. ${plural(per, 'session')} a week, about ${p.minutes} minutes each. Miss a day and the plan waits for you.</p>
@@ -119,7 +120,7 @@ function moves() {
     if (!list.length || !now) return '';
     const at = list.findIndex((m) => m.id === now.m.id);
     return `<section class="lane"><div class="row-head"><h2>${L.name}</h2><span>Rung ${at + 1} of ${list.length}</span></div><p>${L.body}. Top rung: ${low(list[list.length - 1].name)}.</p>
-      <ol class="ladder" data-lane="${lane}">${list.map((m, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"><button data-act="move" data-v="${m.id}" data-key="${lane}">${thumb(m)}<b>${esc(m.name)}</b><small>${i === at ? amount(m, now.t) : i < at ? 'Climbed' : `Rung ${i + 1}`}</small></button></li>`).join('')}</ol></section>`;
+      <ol class="ladder" data-lane="${lane}">${list.map((m, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"><button data-act="move" data-v="${m.id}" data-key="${lane}">${thumb(m)}<b>${esc(m.name)}</b><small>${i === at ? (now.x ? `${tier(m, now.x, state.profile).name}, ` : '') + amount(m, now.t) : i < at ? 'Climbed' : `Rung ${i + 1}`}</small></button></li>`).join('')}</ol></section>`;
   }).join('');
   const more = [['extra', 'Support moves'], ['cardio', 'Cardio'], ['warm', 'Warm-up'], ['cool', 'Stretches']].map(([g, name]) => `<section><h2>${name}</h2><div class="list two">${byGroup(g).map((m) => `<button class="item" data-act="move" data-v="${m.id}">${thumb(m)}<span><b>${esc(m.name)}</b></span></button>`).join('')}</div></section>`).join('');
   return `${head('Moves')}<section class="lead"><p>Six ladders. Hit the top of your target and you move up a rung. Struggle and you step back down, no fuss.</p></section>${lanes}${more}`;
@@ -155,12 +156,15 @@ function progressView() {
     const all = state.checks.filter((c) => c[f] != null), a = all[0][f], b = all[all.length - 1][f], diff = b - a;
     return `<div><b>${b}${u}</b><span>${name}</span><small>${all.length > 1 ? (diff > 0 ? `Up from ${a}${u}` : diff < 0 ? `Was ${a}${u}` : 'Same as your first') : 'Starting point'}</small></div>`;
   }).join('');
+  const best = [...bests(log).values()].sort((a, b) => b.day.localeCompare(a.day) || MOVES[a.id].name.localeCompare(MOVES[b.id].name));
+  const bestRows = best.slice(0, allBests ? best.length : 5).map((b) => { const m = MOVES[b.id]; return `<button class="item" data-act="move" data-v="${m.id}" data-key="${m.lane || ''}">${thumb(m)}<span><b>${esc(nameOf(m, b.x))}</b><small>${fmt(b.day, { day: 'numeric', month: 'short', year: 'numeric' })}</small></span><strong>${score(m, b.n)}${m.side ? '<small>each side</small>' : ''}</strong></button>`; }).join('');
   return `${head('Progress')}
     <section class="stats"><div><b>${log.length}</b><span>${log.length === 1 ? 'session' : 'sessions'}</span></div><div><b>${Math.round(total / 60)}</b><span>minutes</span></div><div><b>${climbed}</b><span>${climbed === 1 ? 'rung' : 'rungs'} climbed</span></div><div><b>${weekStreak(state)}</b><span>${weekStreak(state) === 1 ? 'week' : 'weeks'} in a row</span></div></section>
     <section><h2>Minutes a week</h2>${log.length ? `<div class="bars" role="img" aria-label="Minutes trained in each of the last 8 weeks: ${weeks.map((w) => w.mins).join(', ')}">${weeks.map((w, i) => `<button data-act="bar" data-t="${fmt(w.from, { day: 'numeric', month: 'short' })}: ${w.mins} min, ${w.count} of ${w.goal} sessions"><em>${i === 7 || i === top ? w.mins : ''}</em><i style="height:${w.mins ? Math.max(3, 100 * w.mins / max) : 0}%" class="${i === 7 ? 'now' : ''}"></i><span>${i === 7 ? 'Now' : i % 2 ? fmt(w.from, { day: 'numeric', month: 'short' }) : ''}</span></button>`).join('')}</div><p class="note" id="bar-note">Tap a bar for the details.</p>` : '<p class="empty">Your first workout will show up here.</p>'}</section>
     ${checks ? `<section><div class="row-head"><h2>Check-ins</h2><button class="link" data-act="check-now">Test again</button></div><div class="checks">${checks}</div></section>` : `<section><h2>Check-ins</h2><p class="empty">Three short tests that set your starting rungs.</p><button class="btn soft" data-act="check-now">Take the check-in</button></section>`}
+    <section><div class="row-head"><h2>Personal bests</h2>${best.length > 5 ? `<button class="link" data-act="all-bests">${allBests ? 'Show fewer' : `Show all ${best.length}`}</button>` : ''}</div>${best.length ? `<div class="list">${bestRows}</div>` : '<p class="empty">Your best set of each move will show up here.</p>'}</section>
     <section><div class="row-head"><h2>Weight</h2><button class="link" data-act="weight">Add today’s</button></div><div id="weight"></div></section>
-    <section><h2>History</h2>${log.length ? `<div class="list">${log.slice(-30).reverse().map((l) => `<button class="item" data-act="log" data-v="${log.indexOf(l)}"><span><b>${esc(l.title)}</b><small>${fmt(l.day, { weekday: 'short', day: 'numeric', month: 'short' })}, ${mins(l.secs)} min${(l.changes || []).some((c) => c.up) ? ', moved up' : ''}</small></span>${icon('right')}</button>`).join('')}</div>` : '<p class="empty">Nothing yet.</p>'}</section>`;
+    <section><h2>History</h2>${log.length ? `<div class="list">${log.slice(-30).reverse().map((l) => `<button class="item" data-act="log" data-v="${log.indexOf(l)}"><span><b>${esc(l.title)}</b><small>${fmt(l.day, { weekday: 'short', day: 'numeric', month: 'short' })}, ${mins(l.secs)} min${(l.changes || []).some((c) => c.up) ? ', moved up' : ''}${l.bests?.length ? `, ${plural(l.bests.length, 'new best')}` : ''}</small></span>${icon('right')}</button>`).join('')}</div>` : '<p class="empty">Nothing yet.</p>'}</section>`;
 }
 function drawWeight() {
   const el = $('#weight');
@@ -188,7 +192,7 @@ function sessionSheet(s, { future = null, redo } = {}) {
     d.addEventListener('click', (e) => { if (e.target.closest('[data-go]')) start(s); if (e.target.closest('[data-jump]')) jump(future, d); });
     return;
   }
-  const html = () => `<p>${mins(s.secs)} min. Tap a move to see how it’s done.</p>${s.blocks.map((b, bi) => `<h3>${b.name}${b.rounds > 1 ? `, ${b.rounds} rounds` : ''}</h3><div class="list">${b.items.map((it, ii) => { const m = MOVES[it.id]; return `<div class="item flat"><button class="item-in" data-m="${m.id}">${thumb(m)}<span><b>${esc(m.name)}</b><small>${amount(m, it.t)}</small></span></button>${future == null ? `<button class="round" data-sw="${bi},${ii}" aria-label="Change ${esc(m.name)}">${icon('swap')}</button>` : ''}</div>`; }).join('')}</div>`).join('')}
+  const html = () => `<p>${mins(s.secs)} min. Tap a move to see how it’s done.</p>${s.blocks.map((b, bi) => `<h3>${b.name}${b.rounds > 1 ? `, ${b.rounds} rounds` : ''}</h3><div class="list">${b.items.map((it, ii) => { const m = MOVES[it.id]; return `<div class="item flat"><button class="item-in" data-m="${m.id}">${thumb(m)}<span><b>${esc(nameOf(m, it.x))}</b><small>${amount(m, it.t)}</small></span></button>${future == null ? `<button class="round" data-sw="${bi},${ii}" aria-label="Change ${esc(m.name)}">${icon('swap')}</button>` : ''}</div>`; }).join('')}</div>`).join('')}
     ${future == null ? `<div class="stick"><button class="btn" data-go>${icon('play')}Start</button></div>` : future > state.next ? '<button class="btn soft" data-jump>Skip ahead to this one</button>' : ''}`;
   const d = sheet(s.title, html());
   d.addEventListener('click', (e) => {
@@ -198,53 +202,65 @@ function sessionSheet(s, { future = null, redo } = {}) {
     if (e.target.closest('[data-jump]')) jump(future, d);
     if (sw) {
       const [bi, ii] = sw.dataset.sw.split(',').map(Number), it = s.blocks[bi].items[ii], cur = MOVES[it.id];
-      changeSheet(s, bi, ii, cur, () => { s.secs = estimate(s); $('.sheet-body', d).innerHTML = html(); redo?.(); });
+      changeSheet(s, bi, ii, cur, () => { s.secs = estimate(s, state); $('.sheet-body', d).innerHTML = html(); redo?.(); });
     }
   });
 }
-function jump(i, d) { state.next = i; save(); d.close(); toast('Moved ahead. This one is next.'); render(); }
+function jump(i, d) {
+  for (let k = state.next; k < i; k++) { const sl = slot(state, k); state.skips.push({ skip: true, b: sl.block, w: sl.week, type: sl.type, at: Date.now() }); }
+  state.next = i; save(); d.close(); toast('Moved ahead. This one is next.'); render(); }
 
 function changeSheet(s, bi, ii, cur, after) {
   const it = s.blocks[bi].items[ii], used = new Set(s.blocks.flatMap((b) => b.items.map((x) => x.id)));
-  const easy = neighbour(state, cur.id, -1), hard = neighbour(state, cur.id, 1);
+  const steps = { easy: neighbour(state, cur.id, -1, it.x), hard: neighbour(state, cur.id, 1, it.x) };
   const like = cur.group ? byGroup(cur.group).filter((m) => !used.has(m.id) && !m.avoid.some((a) => state.profile.avoid.includes(a) || (state.profile.quiet && a === 'jump'))).slice(0, 4) : [];
   const opt = (m, label) => `<button class="item" data-to="${m.id}">${thumb(m)}<span><b>${esc(m.name)}</b><small>${label}</small></span></button>`;
   const canDrop = s.blocks.flatMap((b) => b.items).length > 2;
-  const d = sheet(`Change ${low(cur.name)}`, `<div class="list">${easy ? opt(easy, 'One rung easier') : ''}${hard ? opt(hard, 'One rung harder') : ''}${like.map((m) => opt(m, 'Swap for this')).join('')}</div>${canDrop ? '<button class="btn soft" data-drop>Leave it out today</button>' : ''}`);
+  const d = sheet(`Change ${low(nameOf(cur, it.x))}`, `<div class="list">${[['easy', 'One step easier'], ['hard', 'One step harder']].map(([k, l]) => (steps[k] ? `<button class="item" data-go-to="${k}">${thumb(steps[k].m)}<span><b>${esc(nameOf(steps[k].m, steps[k].x))}</b><small>${l}, ${amount(steps[k].m, steps[k].t)}</small></span></button>` : '')).join('')}${like.map((m) => opt(m, 'Swap for this')).join('')}</div>${canDrop ? '<button class="btn soft" data-drop>Leave it out today</button>' : ''}`);
   d.addEventListener('click', (e) => {
-    const to = e.target.closest('[data-to]');
-    if (to) { const m = MOVES[to.dataset.to]; if (m.lane) it.t = m === easy ? Math.round((m.lo + m.hi) / 2 / stepFor(m)) * stepFor(m) : m.lo; else if (it.key?.startsWith('x:')) { it.key = `x:${m.id}`; it.t = current(state, it.key)?.t ?? m.lo; } it.id = m.id; d.close(); after(); }
+    const to = e.target.closest('[data-to]'), st = steps[e.target.closest('[data-go-to]')?.dataset.goTo];
+    if (st) { it.id = st.m.id; it.x = st.x; it.t = st.t; d.close(); after(); }
+    if (to) { const m = MOVES[to.dataset.to]; if (it.key?.startsWith('x:')) { it.key = `x:${m.id}`; const c = current(state, it.key); it.t = c?.t ?? m.lo; it.x = c?.x || 0; } it.id = m.id; d.close(); after(); }
     if (e.target.closest('[data-drop]')) { s.blocks[bi].items.splice(ii, 1); if (!s.blocks[bi].items.length) s.blocks.splice(bi, 1); d.close(); after(); }
   });
 }
 
 function moveSheet(id, key = null) {
-  const m = MOVES[id], now = key && current(state, key), here = now?.m.id === id;
-  let t = here ? now.t : m.lo;
-  const d = sheet(m.name, `<div class="stage in"></div><p class="cue">${esc(m.cue)}</p>${howTo(m)}
+  const m = MOVES[id], now = key && current(state, key), here = now?.m.id === id, p = state.profile;
+  // Harder versions open up on the last rung of a ladder.
+  const top = !!key && isTop(state, key, id), more = top ? tiers(m, p) : [], best = [...bests(state.log).values()].filter((b) => b.id === id);
+  let t = here ? now.t : m.lo, x = here ? now.x : 0;
+  const d = sheet(m.name, `<div class="stage in"></div><p class="cue" id="m-cue"></p>${best.length ? `<p class="best-line">Your best: ${best.sort((a, b) => a.x - b.x).map((b) => `<b>${score(m, b.n)}</b>${b.x ? ` ${esc(tier(m, b.x, p)?.name || 'harder version')}` : ''}`).join(', ')}</p>` : ''}${howTo(m)}
+    ${more.length ? `<h3>Version</h3><p class="note first">This is the top of your ladder, so from here the same move gets harder.</p>${choices('x', [['0', 'Normal'], ...more.map((v, i) => [String(i + 1), v.name[0].toUpperCase() + v.name.slice(1)])], String(x), { cls: 'small' })}` : ''}
     ${key ? `<div class="set-level"><span>${here ? 'Your target' : 'Start at'}</span>${stepper('t', t, m.type === 'hold' ? 's' : '')}</div><button class="btn" data-set>${here ? 'Save target' : 'Make this my level'}</button>` : ''}`);
-  new Figure($('.stage', d), m.anim, { tempo: m.type === 'reps' ? m.tempo : m.pace || 4, label: m.name });
+  let fig;
+  const show = () => { fig?.stop(); fig = new Figure($('.stage', d), version(m, x, p).anim, { tempo: m.type === 'reps' ? repSecs(m, x, state) : m.pace || 4, label: m.name }); $('#m-cue', d).textContent = tier(m, x, p)?.cue || m.cue; };
+  show();
   d.addEventListener('click', (e) => {
-    const st = e.target.closest('[data-step]');
-    if (st) { t = Math.max(m.type === 'hold' ? 5 : 1, Math.min(m.hi, t + Number(st.dataset.d) * (m.type === 'hold' ? 5 : 1))); $('#st-t', d).innerHTML = `${t}${m.type === 'hold' ? '<small>s</small>' : ''}`; }
-    if (e.target.closest('[data-set]')) { state.levels[key] = { id, t: Math.max(m.lo, t) }; save(); d.close(); toast(`${LANES[key].name}: ${low(m.name)}, ${amount(m, state.levels[key].t)}`); render(); }
+    const st = e.target.closest('[data-step]'), v = e.target.closest('[data-pick=x]');
+    if (v) { x = Number(v.dataset.v); v.parentElement.querySelectorAll('.choice').forEach((b) => b.setAttribute('aria-pressed', String(b === v))); show(); }
+    if (st) { t = Math.max(m.type === 'hold' ? 5 : 1, Math.min(ceiling(m, top), t + Number(st.dataset.d) * (m.type === 'hold' ? 5 : 1))); $('#st-t', d).innerHTML = `${t}${m.type === 'hold' ? '<small>s</small>' : ''}`; }
+    if (e.target.closest('[data-set]')) { state.levels[key] = { id, t: Math.max(m.lo, t), x }; save(); d.close(); toast(`${LANES[key].name}: ${low(nameOf(m, x))}, ${amount(m, state.levels[key].t)}`); render(); }
   });
 }
 
 function logSheet(l) {
-  const groups = [...new Map(l.sets.map((s) => [s.id, s])).keys()].map((id) => ({ m: MOVES[id], sets: l.sets.filter((s) => s.id === id) })).filter((g) => g.m);
+  const groups = [...new Set(l.sets.map((s) => bestKey(s.id, s.x)))].map((k) => { const sets = l.sets.filter((s) => bestKey(s.id, s.x) === k); return { m: MOVES[sets[0].id], x: sets[0].x, sets }; }).filter((g) => g.m);
   const d = sheet(l.title, `<p>${fmt(l.day, { weekday: 'long', day: 'numeric', month: 'long' })}, ${mins(l.secs)} min${l.early ? ', finished early' : ''}.</p>
     ${l.result ? `<div class="checks">${Object.entries(l.result).map(([f, n]) => `<div><b>${esc(n)}${f === 'plank' ? ' s' : ''}</b><span>${{ push: 'Push-ups', squat: 'Squats', plank: 'Plank', pull: 'Pull-ups' }[f] || ''}</span></div>`).join('')}</div>` : ''}
-    <div class="list">${groups.map((g) => `<div class="item flat">${thumb(g.m)}<span><b>${esc(g.m.name)}</b><small>${g.sets.map((s) => esc(s.n)).join(', ')}${g.m.type === 'hold' ? ' s' : ' reps'}</small></span></div>`).join('')}</div>
-    ${changeList(l.changes)}<button class="btn plain" data-del>Delete this entry</button>`);
+    <div class="list">${groups.map((g) => `<div class="item flat">${thumb(g.m)}<span><b>${esc(nameOf(g.m, g.x))}</b><small>${g.sets.map((s) => esc(s.n)).join(', ')}${g.m.type === 'hold' ? ' s' : ' reps'}</small></span></div>`).join('')}</div>
+    ${bestList(l.bests)}${changeList(l.changes)}<button class="btn plain" data-del>Delete this entry</button>`);
   d.addEventListener('click', (e) => { if (e.target.closest('[data-del]')) { const at = state.log.indexOf(l); state.log.splice(at, 1); save(); d.close(); toast('Entry deleted'); render(); } });
 }
 const changeList = (list = []) => (list.length ? `<h3>What changes next time</h3><ul class="changes">${list.filter((c) => c.hold || (MOVES[c.to.id] && MOVES[c.from.id])).map((c) => {
-  if (c.hold) return `<li><b>${c.label}</b><span>${c.from.t} s to ${c.to.t} s</span></li>`;
+  if (c.hold) return `<li><b>${c.label}</b><span>${c.to.t} s of work${c.to.r ? `, ${c.to.r} s of rest` : ''}, was ${c.from.t} s${c.from.r ? ` and ${c.from.r} s` : ''}</span></li>`;
   const a = MOVES[c.from.id], b = MOVES[c.to.id];
-  return a === b ? `<li><b>${esc(b.name)}</b><span>${c.from.t} to ${amount(b, c.to.t)}</span></li>`
+  if (a === b && (c.from.x || 0) !== (c.to.x || 0)) return `<li class="${c.tier > 0 ? 'up' : ''}"><b>${esc(nameOf(b, c.to.x))}</b><span>${c.tier > 0 ? 'A harder version' : 'An easier version'}, ${amount(b, c.to.t)}</span></li>`;
+  return a === b ? `<li><b>${esc(nameOf(b, c.to.x))}</b><span>${c.from.t} to ${amount(b, c.to.t)}</span></li>`
     : `<li class="${c.up ? 'up' : ''}"><b>${esc(b.name)}</b><span>${c.up ? 'Up a rung' : 'A step back'} from ${esc(low(a.name))}, ${amount(b, c.to.t)}</span></li>`;
 }).join('')}</ul>` : '');
+
+const bestList = (list = []) => (list.length ? `<h3>${list.length === 1 ? 'New personal best' : 'New personal bests'}</h3><ul class="changes">${list.filter((b) => MOVES[b.id]).map((b) => { const m = MOVES[b.id]; return `<li><b>${esc(nameOf(m, b.x))}</b><span>${score(m, b.n)}${m.side ? ' each side' : ''}, was ${esc(b.was)}</span></li>`; }).join('')}</ul>` : '');
 
 function finished(entry) {
   render();
@@ -253,10 +269,10 @@ function finished(entry) {
   const ups = entry.changes.filter((c) => c.up), next = dates(state, 1)[0], reps = entry.sets.filter((s) => MOVES[s.id].type === 'reps').reduce((n, s) => n + s.n, 0), w = weekStats(state);
   const check = entry.type === 'check';
   el.innerHTML = `<div class="stage" id="end-stage"></div><div class="end-body">
-    <h1>${check ? 'Check-in done' : ups.length ? `You climbed ${ups.length === 1 ? 'a rung' : `${ups.length} rungs`}` : entry.early ? 'That still counts' : 'Workout done'}</h1>
+    <h1>${check ? 'Check-in done' : ups.length ? `You climbed ${ups.length === 1 ? 'a rung' : `${ups.length} rungs`}` : entry.bests.length ? (entry.bests.length === 1 ? 'A new best' : `${entry.bests.length} new bests`) : entry.early ? 'That still counts' : 'Workout done'}</h1>
     <div class="stats">${check ? Object.entries(entry.result).map(([f, n]) => `<div><b>${n}</b><span>${{ push: 'push-ups', squat: 'squats', plank: 'second plank', pull: 'pull-ups' }[f]}</span></div>`).join('')
     : `<div><b>${mins(entry.secs)}</b><span>${mins(entry.secs) === 1 ? 'minute' : 'minutes'}</span></div><div><b>${entry.sets.length}</b><span>${entry.sets.length === 1 ? 'set' : 'sets'}</span></div><div><b>${reps}</b><span>${reps === 1 ? 'rep' : 'reps'}</span></div>`}<div><b>${w.count}/${w.goal}</b><span>this week</span></div></div>
-    ${changeList(entry.changes)}<p class="note">${entry.i != null ? `Next: ${titleOf(slot(state, state.next).type, state).toLowerCase()}, ${fmt(next, { weekday: 'long' })}.` : 'Extra sessions count towards your week too.'}</p>
+    ${bestList(entry.bests)}${changeList(entry.changes)}<p class="note">${entry.i != null ? `Next: ${titleOf(slot(state, state.next).type, state).toLowerCase()}, ${fmt(next, { weekday: 'long' })}.` : 'Extra sessions count towards your week too.'}</p>
     <button class="btn lemon" data-ok>Done</button></div>`;
   document.body.append(el);
   new Figure($('#end-stage', el), MOVES['squat-jump'].anim, { tempo: 2 });
@@ -319,9 +335,11 @@ function planSheet() {
     if (c) pick(p, c.dataset.pick, c.dataset.v, c);
     if (e.target.closest('[data-save]')) {
       if (perWeek(p) !== per) { // keep your place in the block when the number of sessions changes
-        const sl = slot(state, state.next), at = (sl.block * 4 + sl.week) * p.days.length + Math.min(sl.n, p.days.length - 1);
-        state.log.forEach((l) => { if (l.i != null) l.i = -1; });
-        state.next = at;
+        const was = state.next, sl = slot(state, was), n = perWeek(p), full = sl.n >= n && sl.week < 3; // this week is already done: start the next
+        state.next = (sl.block * 4 + sl.week + (full ? 1 : 0)) * n + (full ? 0 : Math.min(sl.n, n - 1));
+        // A half-done workout still belongs to the week it was started in.
+        if (state.live?.session.i === was) state.live.session.i = full ? state.next - 1 : state.next;
+        state.goals = [...state.goals.filter((g) => g.from !== dayKey()), { from: dayKey(), n }];
       }
       state.profile = p; minutes = null; save(); d.close(); toast('Plan updated'); render();
     }
@@ -332,6 +350,7 @@ function settings() {
   const d = sheet('Settings', `<button class="btn soft" data-x="plan">Change my plan</button>
     <h3>Coach</h3>${choices('voice', [['full', 'Voice and beeps'], ['beeps', 'Beeps only'], ['off', 'Silent']], f.voice)}
     <h3>Counting reps</h3>${choices('count', [['yes', 'Count for me', 'Hands-free: moves on by itself'], ['no', 'I’ll count', 'Tap Done after each set']], f.count ? 'yes' : 'no')}
+    <h3>Counting speed</h3>${choices('speed', [['1.25', 'Slower'], ['1', 'Normal'], ['0.8', 'Faster']], String(f.speed), { cls: 'three' })}${Object.keys(f.pace).length ? '<p class="note">Changing this also resets the speeds you set for single moves.</p>' : '<p class="note">You can also change it for one move while you train.</p>'}
     <h3>Rest between sets</h3>${choices('rest', [['0.7', 'Shorter'], ['1', 'Normal'], ['1.4', 'Longer']], String(f.rest), { cls: 'three' })}
     <h3>Look</h3>${choices('theme', [['auto', 'Match phone'], ['light', 'Light'], ['dark', 'Dark']], f.theme, { cls: 'three' })}
     ${PREVIEW ? '' : `<h3>Reminders</h3><p>Adds your training days to your phone’s calendar, with an alert 15 minutes before.</p><form class="inline"><label class="sr" for="cal-t">Time</label><input id="cal-t" type="time" value="18:30"><button class="btn soft">Add to calendar</button></form>`}
@@ -342,7 +361,8 @@ function settings() {
     const c = e.target.closest('[data-pick]'), x = e.target.closest('[data-x]')?.dataset.x;
     if (c) {
       const { pick: k, v } = c.dataset;
-      state.prefs[k] = k === 'count' ? v === 'yes' : k === 'rest' ? Number(v) : v;
+      state.prefs[k] = k === 'count' ? v === 'yes' : k === 'rest' || k === 'speed' ? Number(v) : v;
+      if (k === 'speed') state.prefs.pace = {};
       c.parentElement.querySelectorAll('.choice').forEach((b) => b.setAttribute('aria-pressed', String(b === c)));
       save(); theme(); render();
     }
@@ -403,6 +423,7 @@ function finishOnboarding() {
   state.levels = startLevels(c, state.profile);
   state.start = dayKey();
   state.next = 0;
+  state.goals = [{ from: state.start, n: perWeek(state.profile) }];
   ob = null; tab = 'today'; save(); render();
   const lanes = Object.keys(LANES).map((l) => current(state, l)).filter(Boolean);
   const d = sheet('Your plan is ready', `<p>${plural(state.profile.days.length, 'session')} a week, about ${state.profile.minutes} minutes each. You start on these rungs, and every session adjusts them.</p>
@@ -465,6 +486,7 @@ const ACT = {
     editDay((d) => d.meals.push({ id: m.id, name: m.name, p: m.p, v: m.v, c: m.c })); render(); toast(`Added ${m.name}`);
   },
   unmeal: (v) => { editDay((d) => d.meals.splice(Number(v), 1)); render(); },
+  'all-bests': () => { allBests = !allBests; render(); },
   bar: (v, el) => { $('#bar-note').textContent = el.dataset.t; },
   'check-now': () => sessionSheet(checkIn(state)),
   demo: () => { enterDemo(sample()); tab = 'today'; render(); },

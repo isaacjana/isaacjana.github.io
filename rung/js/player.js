@@ -1,7 +1,7 @@
 // The workout itself. Colour tells you the state from across the room: coral means move, plum means rest.
 import { MOVES } from './moves.js';
 import { Figure } from './figure.js';
-import { steps, neighbour, progress, applyCheck, amount, stepFor } from './plan.js';
+import { steps, neighbour, progress, applyCheck, amount, openEnded, tier, fullName, version, repSecs, PACE, bests, bestKey, newBests } from './plan.js';
 import { state, save, dayKey } from './store.js';
 import { $, esc, icon, sheet, toast, low } from './ui.js';
 import { unlock, beep, buzz, say, hush, keepAwake } from './audio.js';
@@ -13,6 +13,7 @@ export class Player {
   constructor(session, { resume = null, onDone, onLeave }) {
     this.s = session; this.onDone = onDone; this.onLeave = onLeave;
     this.list = steps(session);
+    this.old = bests(state.log);
     this.i = resume?.i ?? 0;
     this.sets = resume?.sets ?? [];
     this.feel = resume?.feel ?? {};
@@ -58,11 +59,13 @@ export class Player {
 
   get step() { return this.list[this.i]; }
   get move() { return MOVES[this.step.id]; }
+  name(x) { return fullName(MOVES[x.id], x.x, state.profile); }
+  tip(x) { return tier(MOVES[x.id], x.x, state.profile)?.cue || MOVES[x.id].cue; }
 
   go(i) {
     if (i >= this.list.length) return this.finish();
     this.i = Math.max(0, i);
-    this.t = 0; this.rep = 0; this.cue = -1; this.halfway = false;
+    this.t = 0; this.rep = 0; this.reps = 0; this.cue = -1; this.halfway = false;
     const x = this.step;
     this.el.dataset.mode = x.k;
     this.persist();
@@ -76,9 +79,10 @@ export class Player {
   }
 
   // ---------- drawing ----------
-  stage(m, phase, tempo) {
+  stage(x, phase, tempo) {
+    const m = MOVES[x.id];
     this.fig?.stop();
-    this.fig = new Figure($('#p-stage', this.el), m.anim, { tempo, phase, label: m.name });
+    this.fig = new Figure($('#p-stage', this.el), version(m, x.x, state.profile).anim, { tempo, phase, label: m.name });
   }
   where(x) {
     const b = this.s.blocks[x.block];
@@ -86,16 +90,18 @@ export class Player {
   }
   showWork() {
     const x = this.step, m = this.move, count = m.type === 'reps';
-    this.total = (count ? x.t * m.tempo : x.t) * (m.side === 'each' ? 2 : 1);
+    this.secs = count ? repSecs(m, x.x, state) : m.pace || 4;
+    this.total = x.t * (m.side === 'each' ? 2 : 1); // seconds for holds, reps otherwise
     this.where(x);
-    const cycle = count ? m.tempo : m.pace || 4;
-    this.stage(m, () => this.t / cycle, cycle);
-    const easier = x.key && neighbour(state, m.id, -1), harder = x.key && neighbour(state, m.id, 1);
+    this.stage(x, () => (count ? this.reps : this.t / this.secs), this.secs);
+    const easier = x.key && neighbour(state, m.id, -1, x.x), harder = x.key && neighbour(state, m.id, 1, x.x), best = this.old.get(bestKey(x.id, x.x));
     $('#p-info', this.el).innerHTML = `
-      <h1>${esc(m.name)}</h1>
+      <h1>${esc(this.name(x))}</h1>
       <div class="p-num"><output id="p-num"></output><span id="p-of"></span></div>
-      <p class="p-cue" id="p-cue">${esc(x.max ? 'Last round: keep going while your form is good.' : m.cue)}</p>
-      <div class="p-alt">${easier ? `<button data-p="easier">Easier</button>` : ''}<button data-p="how">How to</button>${harder ? `<button data-p="harder">Harder</button>` : ''}</div>`;
+      <p class="p-cue" id="p-cue">${esc(x.max ? `Last round: keep going while your form is good.${best ? ` Your best is ${best.n}.` : ''}` : this.tip(x))}</p>
+      <div class="p-alt">${easier ? `<button data-p="easier">Easier</button>` : ''}<button data-p="how">How to</button>${harder ? `<button data-p="harder">Harder</button>` : ''}</div>
+      ${count && state.prefs.count ? '<div class="p-alt p-pace" role="group" aria-label="Counting speed"><button data-p="slower">Slower</button><output id="p-pace"></output><button data-p="faster">Faster</button></div>' : ''}`;
+    this.pace();
     this.paint();
     beep(880, 0.25); buzz(80);
     say('Go.');
@@ -105,26 +111,48 @@ export class Player {
     const prev = this.sets[this.sets.length - 1], done = prev && this.list[this.i - 1]?.key ? prev : null;
     this.total = x.secs;
     this.where(nx);
-    this.stage(m, null, m.type === 'reps' ? m.tempo : m.pace || 4);
+    this.stage(nx, null, m.type === 'reps' ? repSecs(m, nx.x, state) : m.pace || 4);
     const pm = done && MOVES[done.id];
     // Ask how it felt once per exercise, after its last set.
-    const last = done && done.key !== 'cardio' && !this.list.slice(this.i).some((y) => y.k === 'work' && y.key === done.key);
+    const last = done && !this.list.slice(this.i).some((y) => y.k === 'work' && y.key === done.key);
     $('#p-info', this.el).innerHTML = `
       <div class="p-num"><output id="p-num"></output><span>${x.ready ? 'Get ready' : 'Rest'}</span></div>
-      <p class="p-next">Next: <b>${esc(m.name)}</b>, ${esc(nx.max ? 'as many as you can' : amount(m, nx.t))}</p>
-      ${done && done.key !== 'cardio' ? `<div class="p-log"><span>${esc(pm.name)}: you did</span>
-        <div class="stepper"><button data-p="less" aria-label="One less">${icon('minus')}</button><output id="p-did">${done.n}${pm.type === 'hold' ? '<small>s</small>' : ''}</output><button data-p="more" aria-label="One more">${icon('plus')}</button></div></div>` : `<p class="p-cue">${esc(m.cue)}</p>`}
+      <p class="p-next">Next: <b>${esc(this.name(nx))}</b>, ${esc(nx.max ? 'as many as you can' : amount(m, nx.t))}</p>
+      ${done && done.key !== 'cardio' ? `<div class="p-log"><span>${esc(this.name(done))}: you did</span>
+        <div class="stepper"><button data-p="less" aria-label="One less">${icon('minus')}</button><output id="p-did">${done.n}${pm.type === 'hold' ? '<small>s</small>' : ''}</output><button data-p="more" aria-label="One more">${icon('plus')}</button></div></div><p class="p-best" id="p-best"></p>` : `<p class="p-cue">${last ? 'How was the cardio?' : esc(this.tip(nx))}</p>`}
       ${last ? `<div class="p-feel" role="group" aria-label="How did it feel?">${[['easy', 'Too easy'], ['right', 'Just right'], ['hard', 'Too hard']].map(([v, l]) => `<button data-feel="${v}" aria-pressed="${this.feel[done.key] === v}">${l}</button>`).join('')}</div>` : ''}`;
     this.paint();
-    say(`${x.ready ? 'Next' : 'Rest. Next'}: ${m.name}, ${nx.max ? 'as many good reps as you can' : spoken(m, nx.t)}. ${m.cue}`);
+    const beat = done && this.best();
+    say(`${beat ? 'New best. ' : ''}${x.ready ? 'Next' : 'Rest. Next'}: ${this.name(nx)}, ${nx.max ? 'as many good reps as you can' : spoken(m, nx.t)}. ${this.tip(nx)}`);
   }
+  // Did the set just logged beat every earlier one? Says so on the rest screen.
+  best() {
+    const el = $('#p-best', this.el), s = this.sets[this.sets.length - 1], was = this.old.get(bestKey(s.id, s.x));
+    if (!el) return false;
+    const beat = !!was && s.n > was.n && !this.sets.slice(0, -1).some((y) => bestKey(y.id, y.x) === bestKey(s.id, s.x) && y.n >= s.n);
+    el.textContent = beat ? `New best. It was ${was.n}${MOVES[s.id].type === 'hold' ? ' s' : ''}.` : '';
+    return beat;
+  }
+  // Counting speed, remembered for each move.
+  pace(dir = 0) {
+    const out = $('#p-pace', this.el), x = this.step, m = this.move;
+    if (!out) return;
+    const at = state.prefs.pace[m.id] || 0, secs = (d) => { state.prefs.pace[m.id] = at + d; const s = repSecs(m, x.x, state); state.prefs.pace[m.id] = at; return s; };
+    if (dir && secs(dir * PACE.step) !== this.secs) state.prefs.pace[m.id] = at + dir * PACE.step;
+    if (!state.prefs.pace[m.id]) delete state.prefs.pace[m.id];
+    if (dir) { save(); return this.repace(); }
+    out.textContent = `${this.secs} s a rep`;
+    $('[data-p=slower]', this.el).disabled = this.secs >= PACE.max;
+    $('[data-p=faster]', this.el).disabled = this.secs <= Math.min(PACE.min, m.tempo);
+  }
+  repace() { this.secs = repSecs(this.move, this.step.x, state); this.pace(); }
   controls() {
     const x = this.step, work = x.k === 'work';
     $('#p-ctrl', this.el).innerHTML = `
       <button class="round big" data-p="prev" aria-label="Back" ${this.i < 1 ? 'disabled' : ''}>${icon('prev')}</button>
       ${work || this.paused ? `<button class="p-main" data-p="toggle">${icon(this.paused ? 'play' : 'pause')}<span>${this.paused ? 'Resume' : 'Pause'}</span></button>` : `<button class="round big" data-p="toggle" aria-label="Pause">${icon('pause')}</button>`}
       ${work ? `<button class="p-main solid" data-p="done">${icon('check')}<span>Done</span></button>`
-    : `<button class="p-main" data-p="plus">${icon('plus')}<span>15 s</span></button><button class="p-main solid" data-p="done">${icon('next')}<span>Go</span></button>`}`;
+    : `<button class="p-main" data-p="plus" aria-label="Add 15 seconds"><span>+15 s</span></button><button class="p-main solid" data-p="done">${icon('next')}<span>Go</span></button>`}`;
   }
   bar() {
     const fills = this.el.querySelectorAll('.p-bar b');
@@ -174,7 +202,8 @@ export class Player {
       if (c <= 3 && c > 0 && c !== this.cue) { this.cue = c; beep(520, 0.1); }
       if (left <= 0) return this.complete(x.t);
     } else if (state.prefs.count) {
-      const rep = Math.floor(this.t / m.tempo), goal = x.t * (each ? 2 : 1);
+      this.reps += dt / this.secs;
+      const rep = Math.floor(this.reps + 1e-6), goal = x.t * (each ? 2 : 1);
       if (rep !== this.rep) {
         this.rep = rep;
         if (each && rep === x.t) { this.fig.flipped = true; beep(700, 0.2); say('Switch sides.'); }
@@ -189,7 +218,7 @@ export class Player {
 
   complete(n) {
     const x = this.step, m = this.move;
-    if (x.key) this.sets.push({ key: x.key, id: m.id, t: x.t, n, max: x.max });
+    if (x.key) this.sets.push({ key: x.key, id: m.id, x: x.x || 0, t: x.t, n, max: x.max });
     beep(990, 0.18); buzz([60, 40, 60]);
     hush();
     this.go(this.i + 1);
@@ -228,6 +257,7 @@ export class Player {
     else if (a === 'prev') this.back();
     else if (a === 'less' || a === 'more') this.adjust(a === 'more' ? 1 : -1);
     else if (a === 'easier' || a === 'harder') this.swap(a === 'harder' ? 1 : -1);
+    else if (a === 'slower' || a === 'faster') this.pace(a === 'slower' ? 1 : -1);
     else if (a === 'how') this.how();
     else if (a === 'leave') this.leave();
     else if (a === 'voice') {
@@ -247,21 +277,22 @@ export class Player {
     const s = this.sets[this.sets.length - 1], m = MOVES[s.id];
     s.n = Math.max(0, s.n + d * (m.type === 'hold' ? 5 : 1));
     $('#p-did', this.el).innerHTML = `${s.n}${m.type === 'hold' ? '<small>s</small>' : ''}`;
+    this.best();
     this.persist();
   }
   swap(dir) {
-    const x = this.step, to = neighbour(state, x.id, dir);
+    const x = this.step, to = neighbour(state, x.id, dir, x.x);
     if (!to) return;
-    const from = x.id, t = dir > 0 ? to.lo : Math.round((to.lo + to.hi) / 2 / stepFor(to)) * stepFor(to);
-    this.list.slice(this.i).forEach((y) => { if (y.k === 'work' && y.id === from && y.key === x.key) { y.id = to.id; y.t = t; } });
+    const from = x.id;
+    this.list.slice(this.i).forEach((y) => { if (y.k === 'work' && y.id === from && y.key === x.key) { y.id = to.m.id; y.t = to.t; y.x = to.x; y.max = y.max && openEnded(to.m); } });
     if (this.paused) this.pause(false);
     this.go(this.i);
-    toast(`Switched to ${low(to.name)} for the rest of today`);
+    toast(`Switched to ${low(this.name(this.step))} for the rest of today`);
   }
   how() {
-    const m = this.move, was = this.paused;
+    const m = this.move, v = tier(m, this.step.x, state.profile), was = this.paused;
     this.pause(true);
-    sheet(m.name, howTo(m), { onClose: () => { if (!was) this.pause(false); } });
+    sheet(this.name(this.step), (v ? `<p class="cue">${esc(v.cue)}</p>` : '') + howTo(m), { onClose: () => { if (!was) this.pause(false); } });
   }
   leave() {
     const was = this.paused;
@@ -287,7 +318,7 @@ export class Player {
   finish(early = false) {
     if (this.stopped) return;
     const changes = progress(state, this.s, this.sets, this.feel);
-    const entry = { at: Date.now(), day: dayKey(), i: this.s.i ?? null, type: this.s.type, title: this.s.title, secs: Math.round(this.active), early, sets: this.sets, changes };
+    const entry = { at: Date.now(), day: dayKey(), i: this.s.i ?? null, type: this.s.type, title: this.s.title, secs: Math.round(this.active), early, sets: this.sets, changes, bests: newBests(state.log, { day: dayKey(), sets: this.sets }) };
     record(entry, this.s);
     beep(660, 0.15); setTimeout(() => beep(880, 0.15), 160); setTimeout(() => beep(1180, 0.35), 320);
     say(early ? 'Good work. Saved.' : 'Workout complete. Nice work.');
@@ -308,6 +339,7 @@ export class Player {
 }
 
 function record(entry, session) {
+  if (session.i != null) { entry.b = session.block; entry.w = session.week; }
   state.log.push(entry);
   if (session.i != null && session.i >= state.next) state.next = session.i + 1;
   state.live = null;
@@ -385,7 +417,7 @@ export class CheckIn {
     const before = state.checks[state.checks.length - 1] || null;
     const changes = any ? applyCheck(state, this.result) : [];
     if (any) state.checks.push({ day: dayKey(), ...this.result });
-    const entry = { at: Date.now(), day: dayKey(), i: this.s.i ?? null, type: 'check', title: 'Check-in', secs: Math.round((performance.now() - this.began) / 1000), sets: [], changes, result: this.result, before };
+    const entry = { at: Date.now(), day: dayKey(), i: this.s.i ?? null, type: 'check', title: 'Check-in', secs: Math.round((performance.now() - this.began) / 1000), sets: [], changes, result: this.result, before, bests: newBests(state.log, { day: dayKey(), sets: [], result: this.result }) };
     record(entry, this.s);
     this.shut();
     this.onDone(entry);

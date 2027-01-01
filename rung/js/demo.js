@@ -22,7 +22,7 @@ export function sample() {
       entry.changes = applyCheck(s, res); entry.result = res; entry.before = first;
       s.checks.push({ day, ...res });
     } else {
-      entry.sets = steps(x).filter((y) => y.k === 'work' && y.key).map((y, k) => ({ key: y.key, id: y.id, t: y.t, n: (n + k) % 11 === 5 ? Math.max(1, y.t - 1) : y.t + (y.max ? 2 : 0), max: y.max }));
+      entry.sets = steps(x).filter((y) => y.k === 'work' && y.key).map((y, k) => ({ key: y.key, id: y.id, t: y.t, x: y.x, n: (n + k) % 11 === 5 ? Math.max(1, y.t - 1) : y.t + (y.max ? 2 : 0), max: y.max }));
       entry.changes = progress(s, x, entry.sets);
     }
     s.log.push(entry);

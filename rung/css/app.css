@@ -106,6 +106,8 @@ nav [aria-current] .ic { background: var(--court); color: #2b0f26; }
 .item small { color: var(--muted); font-size: 15px; line-height: 1.3; }
 .item > .ic { color: var(--muted); width: 20px; height: 20px; }
 .item-in { flex: 1; display: flex; align-items: center; gap: 14px; }
+.item strong { text-align: right; font-weight: 750; font-size: 18px; white-space: nowrap; }
+.item strong small { display: block; font-weight: 400; font-size: 14px; }
 .thumb { display: block; width: 68px; height: 56px; border-radius: 14px; background: var(--court); overflow: hidden; }
 .thumb .fig { overflow: hidden; }
 .two { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
@@ -185,6 +187,8 @@ dialog.sheet::backdrop { background: rgb(27 8 24 / .6); }
 .sheet-body > p { color: var(--muted); }
 .stage.in { height: 210px; border-radius: 20px; }
 .sheet .cue { font-size: 19px; font-weight: 700; color: var(--ink); margin: 16px 0 12px; }
+.best-line { margin: -4px 0 14px; } .best-line b { font-weight: 750; }
+.note.first { margin: -4px 0 12px; }
 .how { counter-reset: n; display: grid; gap: 10px; }
 .how li { counter-increment: n; padding-left: 38px; position: relative; min-height: 26px; }
 .how li::before { content: counter(n); position: absolute; left: 0; top: -1px; width: 26px; height: 26px; border-radius: 50%; background: var(--soft); display: grid; place-items: center; font-weight: 700; font-size: 14px; }
@@ -259,7 +263,7 @@ label.btn:has(+ input:focus-visible) { outline: 3px solid var(--court); }
 .player[data-mode=rest] .p-where { color: #fff; }
 .p-stage { flex: 1; min-height: 120px; overflow: hidden; position: relative; }
 .p-stage .fig, .cover .fig { position: absolute; inset: 0; }
-.p-info { background: var(--ground); text-align: center; padding: 14px 18px 4px; display: grid; gap: 6px; justify-items: center; }
+.p-info { min-height: 0; overflow-y: auto; background: var(--ground); text-align: center; padding: 14px 18px 4px; display: grid; gap: 6px; justify-items: center; }
 .p-info h1 { font-size: 30px; }
 .p-num { display: flex; align-items: baseline; justify-content: center; gap: 10px; font-variant-numeric: tabular-nums; }
 .p-num output { font-size: clamp(76px, 25vw, 112px); line-height: .92; font-weight: 850; letter-spacing: -.04em; }
@@ -268,12 +272,17 @@ label.btn:has(+ input:focus-visible) { outline: 3px solid var(--court); }
 .p-next { font-size: 18px; }
 .p-alt { display: flex; gap: 8px; margin-top: 4px; }
 .p-alt button, .p-feel button { min-height: 44px; padding: 0 16px; border-radius: 99px; background: rgb(43 15 38 / .26); font-weight: 650; }
+.p-alt button:disabled { opacity: .4; }
+.p-alt.p-pace { align-items: center; gap: 0; margin: 2px 0 0; border-radius: 99px; box-shadow: inset 0 0 0 2px rgb(43 15 38 / .26); }
+.p-alt.p-pace button { background: none; }
+.p-pace output { min-width: 5.6em; text-align: center; font-weight: 650; font-variant-numeric: tabular-nums; }
+.p-best { font-weight: 750; color: var(--lemon); } .p-best:empty { display: none; }
 .p-log { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; max-width: 420px; text-align: left; }
 .player .stepper button { background: rgb(255 255 255 / .14); }
 .p-feel { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .p-feel button { background: rgb(255 255 255 / .14); padding: 0 14px; }
 .p-feel [aria-pressed=true] { background: #fff; color: #2b0f26; }
-.p-ctrl { background: var(--ground); display: flex; gap: 10px; padding: 12px 14px calc(16px + env(safe-area-inset-bottom)); justify-content: center; }
+.p-ctrl { flex: none; background: var(--ground); display: flex; gap: 10px; padding: 12px 14px calc(16px + env(safe-area-inset-bottom)); justify-content: center; }
 .p-ctrl .big { width: 60px; height: 60px; border-radius: 20px; }
 .p-ctrl .big:disabled { opacity: .35; }
 .p-main { flex: 1; max-width: 220px; min-height: 60px; border-radius: 20px; background: rgb(43 15 38 / .26); display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; font-size: 18px; white-space: nowrap; }
@@ -304,9 +313,21 @@ label.btn:has(+ input:focus-visible) { outline: 3px solid var(--court); }
   .p-cue, .p-next { font-size: 16px; }
   .hero .stage { height: 200px; }
 }
+@media (max-height: 620px) and (orientation: portrait) {
+  .p-info:has(.p-pace) .p-cue { display: none; } .p-info { padding-top: 10px; gap: 4px; } .p-info h1 { font-size: 26px; }
+  .player[data-mode=rest] .p-num output { font-size: 56px; } .p-next, .p-best, .p-log { font-size: 15px; line-height: 1.25; }
+  .p-feel { flex-wrap: nowrap; gap: 6px; } .p-feel button { padding: 0 10px; font-size: 15px; white-space: nowrap; }
+}
 @media (min-width: 600px) { #root { border-inline: 1px solid var(--line); min-height: 100vh; } .player { inset: 0 auto 0 50%; width: 560px; transform: translateX(-50%); } body { min-height: 100vh; } html:has(.locked), body.locked { background: #1b0c18; } }
 @media (orientation: landscape) and (max-height: 500px) {
   .player:not(.end) { display: grid; grid-template: auto auto 1fr auto / 1fr 1fr; width: 100%; max-width: none; inset: 0; transform: none; }
-  .p-top { grid-column: 1 / 3; } .p-where { grid-column: 1 / 3; } .p-stage { grid-row: 3 / 5; } .p-info { align-content: center; }
+  .p-stage { grid-row: 3 / 5; } .p-info { grid-area: 1 / 2 / 4 / 3; align-content: center; padding: 8px 10px 0; overflow-y: auto; }
+  .p-ctrl { grid-area: 4 / 2; padding: 8px 10px calc(10px + env(safe-area-inset-bottom)); } .p-main, .p-ctrl .big { min-height: 52px; height: 52px; }
+  .p-num output { font-size: 64px; } .p-alt button { padding: 0 13px; }
+  .p-info:has(.p-pace) .p-cue { display: none; }
+  .player[data-mode=rest] .p-num output { font-size: 48px; } .p-next, .p-best, .p-log { font-size: 15px; line-height: 1.25; }
+  .p-feel { flex-wrap: nowrap; gap: 6px; } .p-feel button { padding: 0 10px; font-size: 15px; white-space: nowrap; }
+  .p-info { gap: 4px; }
 }
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 640px) { .p-info { padding-top: 2px; } .player[data-mode=rest] .p-num output { font-size: 42px; } .p-ctrl { gap: 7px; padding-bottom: 8px; } .p-ctrl .big { width: 46px; } .p-main svg { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
