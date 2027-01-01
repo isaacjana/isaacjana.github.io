@@ -6,6 +6,7 @@ import { MEALS, targets, sum } from './food.js';
 import { Player, CheckIn, howTo } from './player.js';
 import { $, esc, icon, toast, sheet, closeSheets, choices, stepper, low } from './ui.js';
 import { sample } from './demo.js';
+import * as cloud from './sync.js';
 
 const root = $('#root');
 const PREVIEW = document.documentElement.dataset.preview === '1'; // downloads are blocked inside a preview frame
@@ -71,6 +72,7 @@ function today() {
       <button class="btn ghost" data-act="session">See and change the moves</button>`;
   }
   const d = day(), streak = weekStreak(state);
+  const nudge = !PREVIEW && !isDemo() && !cloud.status().on && state.log.length >= 3 && !state.prefs.noNudge;
   const strip = Array.from({ length: 7 }, (_, i) => {
     const dk = addDays(w.from, i), did = state.log.some((l) => l.day === dk), due = !did && dk >= k && dates(state, 7).includes(dk);
     return `<li class="${did ? 'did' : due ? 'due' : ''} ${dk === k ? 'now' : ''}"><span>${fmt(dk, { weekday: 'narrow' })}</span><b>${did ? icon('check') : fromKey(dk).getDate()}</b><em class="sr">${did ? 'trained' : due ? 'planned' : ''}</em></li>`;
@@ -79,6 +81,7 @@ function today() {
       <div class="stage" id="stage"></div><div class="hero-text">${body}</div></section>
     <section><div class="row-head"><h2>${w.count >= w.goal ? 'Week complete' : `${w.count} of ${w.goal} this week`}</h2>${streak ? `<span>${plural(streak, 'week')} in a row</span>` : ''}</div>
       <ol class="strip">${strip}</ol></section>
+    ${nudge ? `<section class="nudge"><p><b>Your ${plural(state.log.length, 'workout')} are only on this phone.</b> Turn on backup so you can’t lose them.</p><div><button class="btn" data-act="sync">Turn on backup</button><button class="btn plain" data-act="no-nudge">No thanks</button></div></section>` : ''}
     <section><h2>Log today</h2><div class="quick">
       <div><button class="q-main" data-act="water" data-d="1">${icon('water')}<b>${d.water}</b><span>${d.water === 1 ? 'glass' : 'glasses'} of water</span></button><button class="q-undo" data-act="water" data-d="-1" aria-label="One glass less" ${d.water ? '' : 'disabled'}>${icon('minus')}</button></div>
       <div><button class="q-main" data-act="walk" data-d="10">${icon('walk')}<b>${d.walk}</b><span>min walking</span></button><button class="q-undo" data-act="walk" data-d="-10" aria-label="Ten minutes less" ${d.walk ? '' : 'disabled'}>${icon('minus')}</button></div>
@@ -250,7 +253,7 @@ function logSheet(l) {
     ${l.result ? `<div class="checks">${Object.entries(l.result).map(([f, n]) => `<div><b>${esc(n)}${f === 'plank' ? ' s' : ''}</b><span>${{ push: 'Push-ups', squat: 'Squats', plank: 'Plank', pull: 'Pull-ups' }[f] || ''}</span></div>`).join('')}</div>` : ''}
     <div class="list">${groups.map((g) => `<div class="item flat">${thumb(g.m)}<span><b>${esc(nameOf(g.m, g.x))}</b><small>${g.sets.map((s) => esc(s.n)).join(', ')}${g.m.type === 'hold' ? ' s' : ' reps'}</small></span></div>`).join('')}</div>
     ${bestList(l.bests)}${changeList(l.changes)}<button class="btn plain" data-del>Delete this entry</button>`);
-  d.addEventListener('click', (e) => { if (e.target.closest('[data-del]')) { const at = state.log.indexOf(l); state.log.splice(at, 1); save(); d.close(); toast('Entry deleted'); render(); } });
+  d.addEventListener('click', (e) => { if (e.target.closest('[data-del]')) { state.log = state.log.filter((x) => x.at !== l.at); save(); d.close(); toast('Entry deleted'); render(); } });
 }
 const changeList = (list = []) => (list.length ? `<h3>What changes next time</h3><ul class="changes">${list.filter((c) => c.hold || (MOVES[c.to.id] && MOVES[c.from.id])).map((c) => {
   if (c.hold) return `<li><b>${c.label}</b><span>${c.to.t} s of work${c.to.r ? `, ${c.to.r} s of rest` : ''}, was ${c.from.t} s${c.from.r ? ` and ${c.from.r} s` : ''}</span></li>`;
@@ -354,8 +357,8 @@ function settings() {
     <h3>Rest between sets</h3>${choices('rest', [['0.7', 'Shorter'], ['1', 'Normal'], ['1.4', 'Longer']], String(f.rest), { cls: 'three' })}
     <h3>Look</h3>${choices('theme', [['auto', 'Match phone'], ['light', 'Light'], ['dark', 'Dark']], f.theme, { cls: 'three' })}
     ${PREVIEW ? '' : `<h3>Reminders</h3><p>Adds your training days to your phone’s calendar, with an alert 15 minutes before.</p><form class="inline"><label class="sr" for="cal-t">Time</label><input id="cal-t" type="time" value="18:30"><button class="btn soft">Add to calendar</button></form>`}
-    <h3>Your data</h3><p>Everything is stored on this device only. ${PREVIEW ? '' : 'Save a backup before you change phones.'}</p>
-    <div class="stack">${PREVIEW ? '' : '<button class="btn soft" data-x="backup">Save a backup</button><label class="btn soft" for="restore">Restore a backup</label><input id="restore" class="sr" type="file" accept="application/json,.json">'}<button class="btn plain" data-x="reset">Erase everything</button></div>
+    <h3>Your data</h3>${PREVIEW || isDemo() ? '<p>Everything is stored on this device only.</p>' : syncRow()}
+    <div class="stack">${PREVIEW ? '' : '<button class="btn soft" data-x="backup">Save a backup file</button><label class="btn soft" for="restore">Restore a backup file</label><input id="restore" class="sr" type="file" accept="application/json,.json">'}<button class="btn plain" data-x="reset">Erase everything</button></div>
     <p class="note">Rung is general fitness guidance, not medical advice. Stop if you feel chest pain, dizziness or sharp pain. If you are pregnant, injured or have a heart condition, ask a doctor first.</p>`);
   d.addEventListener('click', (e) => {
     const c = e.target.closest('[data-pick]'), x = e.target.closest('[data-x]')?.dataset.x;
@@ -367,10 +370,24 @@ function settings() {
       save(); theme(); render();
     }
     if (x === 'plan') { d.close(); planSheet(); }
+    if (x === 'sync') { d.close(); syncSheet(); }
     if (x === 'backup') download(`rung-backup-${dayKey()}.json`, 'application/json', JSON.stringify(state));
     if (x === 'reset') {
-      const q = sheet('Erase everything?', '<p>Your plan, levels and history on this device will be deleted. This cannot be undone.</p><div class="stack"><button class="btn" data-close>Keep my data</button><button class="btn soft" data-yes>Erase</button></div>');
-      q.addEventListener('click', (ev) => { if (ev.target.closest('[data-yes]')) { if (isDemo()) leaveDemo(); else reset(); closeSheets(); minutes = null; theme(); tab = 'today'; render(); } });
+      const { on, email } = isDemo() ? {} : cloud.status();
+      const q = sheet('Erase everything?', on ? `<p>Your plan, levels and history are on this device and in the account ${esc(email)}.</p><div class="stack"><button class="btn" data-close>Keep my data</button><button class="btn soft" data-yes="here">Erase from this device only</button><button class="btn soft" data-yes="all">Erase from the account too</button></div><p class="note">Erasing from the account also removes its earlier copies. It can’t be undone.</p>`
+        : '<p>Your plan, levels and history on this device will be deleted. This cannot be undone.</p><div class="stack"><button class="btn" data-close>Keep my data</button><button class="btn soft" data-yes="here">Erase</button></div>');
+      const wiped = () => { closeSheets(); minutes = null; ob = null; theme(); tab = 'today'; render(); };
+      q.addEventListener('click', async (ev) => {
+        const b = ev.target.closest('[data-yes]');
+        if (!b) return;
+        if (isDemo()) { leaveDemo(); return wiped(); }
+        if (!on) { reset(); return wiped(); }
+        b.disabled = true;
+        try {
+          if (b.dataset.yes === 'all') { await cloud.eraseAccount(); reset(); } else if (!(await cloud.signOut(true))) throw new Error('unsaved');
+          wiped(); toast(b.dataset.yes === 'all' ? 'Everything is erased' : 'Erased here. Your account still has it.');
+        } catch (err) { b.disabled = false; toast('That needs a connection. Nothing was erased.'); }
+      });
     }
   });
   d.addEventListener('submit', (e) => { e.preventDefault(); calendar($('#cal-t', d).value || '18:30'); });
@@ -378,6 +395,121 @@ function settings() {
     try { importBackup(await e.target.files[0].text()); d.close(); theme(); render(); toast('Backup restored'); } catch (err) { toast('That file isn’t a Rung backup'); }
   });
 }
+
+// ---------- backup and sync ----------
+function ago(at) {
+  const m = Math.floor((Date.now() - at) / 60000), t = new Date(at), time = t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : dayKey(t) === dayKey() ? `today at ${time}` : `${t.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} at ${time}`;
+}
+// One plain answer to "is my data safe?", used in Settings and on the sync sheet.
+function syncState() {
+  const s = cloud.status(), last = s.at ? `Last saved ${ago(s.at)}` : 'Nothing saved yet';
+  if (!s.on) return { title: 'Only on this device', text: s.problem || 'If you lose this phone, your progress goes with it.' };
+  if (s.phase === 'busy') return { title: 'Saving…', text: s.email };
+  if (s.problem) return { title: s.phase === 'wait' ? 'Waiting to save' : 'Backup needs attention', text: `${s.problem} ${last}.`, bad: s.phase !== 'wait' };
+  return { title: s.dirty ? 'Saving soon' : 'Backed up', text: `${last} to ${s.email}`, good: !s.dirty };
+}
+const syncRow = () => { const { on } = cloud.status(), s = syncState(); return `<div class="list sync-row"><button class="item" data-x="sync"><span><b data-sync="title">${esc(s.title)}</b><small data-sync="text">${esc(s.text)}</small></span>${icon('right')}</button></div>${on ? '' : '<button class="btn" data-x="sync">Turn on backup and sync</button>'}`; };
+
+function syncSheet() {
+  const d = sheet('Backup and sync', '<div id="sync-body"></div>');
+  const body = $('#sync-body', d);
+  let ready = false, busy = false, note = '', was;
+  const draw = () => {
+    const st = cloud.status(), s = syncState(), again = st.on && st.phase === 'signin';
+    const google = (label) => `<button class="btn" data-x="in" ${ready && !busy ? '' : 'disabled'}>${busy ? 'Signing in…' : ready || note ? label : 'Connecting…'}</button>`;
+    const alert = note ? `<p class="hint-box" role="alert">${esc(note)}</p>` : '';
+    was = st.on;
+    body.innerHTML = st.on ? `<p class="sync-state ${s.good ? 'good' : ''}"><b data-sync="title">${esc(s.title)}</b><span data-sync="text">${esc(s.text)}</span></p>
+      <div class="stack">${again ? google('Sign in again') : '<button class="btn" data-x="now">Save now</button>'}<button class="btn soft" data-x="copies">Go back to an earlier copy</button><button class="btn plain" data-x="out">Sign out</button></div>${alert}
+      <p class="note">Rung saves by itself after every change. Open it on another device with the same Google account to carry on there.</p>`
+      : `${st.problem ? `<p class="hint-box">${esc(st.problem)}</p>` : ''}<p>Sign in with Google to keep your plan, workouts, food notes and weight safe if you lose or change your phone, and to use Rung on more than one device.</p>
+      <div class="stack">${google('Continue with Google')}</div>${alert}
+      <p class="note">It’s optional, and Rung still works offline. Other people using Rung can’t see your data. You can sign out or erase it at any time.</p>`;
+  };
+  const link = () => cloud.connect().then(() => { ready = true; note = ''; draw(); }).catch(() => { note = 'You need a connection to sign in.'; draw(); });
+  draw();
+  if (!cloud.status().on || cloud.status().phase === 'signin') link();
+  addEventListener('online', link);
+  d.refresh = () => { if (cloud.status().on !== was || cloud.status().phase === 'signin') { if (!busy) draw(); if (!ready) link(); } };
+  d.addEventListener('close', () => removeEventListener('online', link));
+  d.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-x]'), x = b?.dataset.x;
+    if (!x || b.disabled) return;
+    if (x === 'now') { await cloud.sync(); if (cloud.status().phase === 'idle') toast('Saved to your account'); }
+    if (x === 'out') signOutSheet();
+    if (x === 'copies') copiesSheet();
+    if (x === 'in') {
+      const going = cloud.signIn(); // first, while the tap still allows a pop-up
+      busy = true; note = ''; draw();
+      try {
+        let r = await going;
+        if (r.other) r = await r.go(await otherAccount(r));
+        busy = false;
+        if (r.cancelled) return draw();
+        joined(r);
+      } catch (err) {
+        busy = false;
+        const c = err.code || '';
+        note = /closed-by-user|cancelled/.test(c) ? '' : /popup-blocked|operation-not-supported/.test(c) ? 'The Google window was blocked. Allow pop-ups for this site, then try again.' : /network/.test(c) ? 'You need a connection to sign in.' : `Google sign-in didn’t work${c ? ` (${c.replace('auth/', '')})` : ''}. Your data is still safe on this device.`;
+        draw();
+      }
+    }
+  });
+}
+function joined(r) {
+  closeSheets(); minutes = null;
+  if (r.plan) { ob = null; theme(); }
+  render();
+  toast(!r.ok ? 'Signed in. Rung will save when it can.' : !r.plan ? 'Signed in. Build a plan and it’s saved for you.' : r.added && r.had ? `Combined with ${plural(r.added, 'workout')} from your account` : r.added || !r.had ? 'Your plan is here' : 'Backed up to your account');
+}
+// A different person, or the same person's other account: never mix the two without asking.
+function otherAccount(r) {
+  return new Promise((done) => {
+    let how = 'cancel';
+    const q = sheet('This is a different account', `<p>The plan on this device belongs to ${esc(r.other)}. You signed in as ${esc(r.email)}.</p>
+      <div class="stack"><button class="btn" data-how="replace">Switch to ${esc(r.email)}</button><button class="btn soft" data-how="combine">Move this plan into ${esc(r.email)}</button><button class="btn plain" data-close>Cancel</button></div>
+      <p class="note">Switching removes the plan from this device. ${r.unsaved ? `Some changes were never saved to ${esc(r.other)} and would be lost.` : `It stays in ${esc(r.other)}.`}</p>`, { onClose: () => done(how) });
+    q.addEventListener('click', (e) => { const b = e.target.closest('[data-how]'); if (b) { how = b.dataset.how; q.close(); } });
+  });
+}
+function signOutSheet() {
+  const q = sheet('Sign out?', `<p>Your account keeps everything saved so far. What about this device?</p><div class="stack"><button class="btn" data-out="keep">Sign out and keep my plan here</button><button class="btn soft" data-out="remove">Sign out and remove it from here</button></div>`);
+  q.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-out]');
+    if (!b) return;
+    const remove = b.dataset.out === 'remove';
+    b.disabled = true;
+    if (!(await cloud.signOut(remove))) { b.disabled = false; return toast('Not everything is saved yet. Try again when you’re online.'); }
+    closeSheets(); if (remove) { minutes = null; ob = null; tab = 'today'; theme(); }
+    render(); toast('Signed out');
+  });
+}
+async function copiesSheet() {
+  const q = sheet('Earlier copies', '<div id="copies"><p class="empty">Loading…</p></div>');
+  let list;
+  const box = $('#copies', q);
+  try { list = await cloud.copies(); } catch (e) { box.innerHTML = '<p class="empty">You need a connection to see these.</p>'; return; }
+  box.innerHTML = `<p>Rung keeps one copy for each day of the week, taken when something changed.</p>${list.length ? `<div class="list">${list.map((c, i) => `<button class="item" data-i="${i}"><span><b>${c.label === 'before' ? 'Before you last went back' : fmt(c.day, { weekday: 'long', day: 'numeric', month: 'short' })}</b><small>${plural(c.workouts, 'workout')}, saved ${ago(c.at)}</small></span>${icon('right')}</button>`).join('')}</div>` : '<p class="empty">None yet.</p>'}`;
+  q.addEventListener('click', (e) => {
+    const c = list[e.target.closest('[data-i]')?.dataset.i];
+    if (!c) return;
+    const y = sheet('Go back to this copy?', `<p>Your plan, workouts and food notes return to how they were ${ago(c.at)}, with ${plural(c.workouts, 'workout')}. You have ${plural(state.log.length, 'workout')} now. This changes your other devices too.</p><div class="stack"><button class="btn" data-close>Keep things as they are</button><button class="btn soft" data-yes>Go back</button></div><p class="note">How things are now is set aside first, so you can undo this.</p>`);
+    y.addEventListener('click', async (ev) => {
+      const b = ev.target.closest('[data-yes]');
+      if (!b) return;
+      b.disabled = true;
+      try { await cloud.restore(c); closeSheets(); minutes = null; theme(); render(); toast('Earlier copy restored'); } catch (err) { b.disabled = false; toast('That didn’t work. Nothing was changed.'); }
+    });
+  });
+}
+cloud.listen(({ changed }) => {
+  const s = syncState();
+  document.querySelectorAll('[data-sync]').forEach((el) => { el.textContent = s[el.dataset.sync]; el.parentElement.classList.toggle('good', !!s.good); });
+  document.querySelectorAll('dialog.sheet').forEach((d) => d.refresh?.());
+  // Another device's changes arrived. Never redraw under someone who is training.
+  if (changed && !document.body.classList.contains('locked')) { if (state.profile) ob = null; theme(); render(); }
+});
 function download(name, type, text) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type }));
@@ -404,7 +536,7 @@ function onboarding() {
   const { step, p, c } = ob;
   if (step === 0) {
     return `<div class="ob cover"><div class="stage" id="stage"></div><div class="hero-text"><h1>Rung</h1><p>Bodyweight training that starts where you are and moves up when you do.</p>
-      <button class="btn lemon" data-act="ob-next">Build my plan</button><button class="btn ghost" data-act="demo">Look around with sample data</button><small>Free. No account, no ads, nothing to cancel. Your data stays on this phone.</small></div></div>`;
+      <button class="btn lemon" data-act="ob-next">Build my plan</button><button class="btn ghost" data-act="demo">Look around with sample data</button>${PREVIEW ? '' : '<button class="link" data-act="sync">I already have a plan</button>'}<small>Free. No ads, nothing to cancel. Your data stays on this phone unless you turn on backup.</small></div></div>`;
   }
   const screens = {
     1: ['What do you want most?', `${choices('goal', GOALS, p.goal)}<div data-skill ${p.goal === 'skill' ? '' : 'hidden'}><h2>Which skill?</h2>${choices('focus', SKILLS, p.focus || 'push', { cls: 'small' })}</div>`, !!p.goal],
@@ -489,6 +621,8 @@ const ACT = {
   'all-bests': () => { allBests = !allBests; render(); },
   bar: (v, el) => { $('#bar-note').textContent = el.dataset.t; },
   'check-now': () => sessionSheet(checkIn(state)),
+  sync: () => syncSheet(),
+  'no-nudge': () => { state.prefs.noNudge = true; save(); render(); },
   demo: () => { enterDemo(sample()); tab = 'today'; render(); },
   'leave-demo': () => { leaveDemo(); ob = null; tab = 'today'; minutes = null; theme(); render(); },
   'ob-next': () => { if (ob.step === 5) return finishOnboarding(); ob.step++; render(); },
@@ -520,3 +654,4 @@ if (new URLSearchParams(location.search).has('demo')) enterDemo(sample());
 const h0 = location.hash.slice(1);
 if (TABS.some(([t]) => t === h0)) tab = h0;
 render();
+if (!PREVIEW) cloud.begin();

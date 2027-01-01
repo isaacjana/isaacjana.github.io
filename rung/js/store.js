@@ -1,4 +1,4 @@
-// Everything lives on this device, in one localStorage record.
+// Everything lives on this device, in one localStorage record. sync.js can keep a copy in the person's account.
 const KEY = 'rung.v1';
 
 export const blank = () => ({
@@ -13,6 +13,7 @@ export const blank = () => ({
   live: null,         // a workout left half-way
   skips: [],          // plan sessions skipped on purpose: { b, w, type, at }
   goals: [],          // sessions a week over time: { from, n }
+  planAt: 0,          // when the plan or a level last changed, to settle clashes between devices
   prefs: { voice: 'full', count: true, rest: 1, speed: 1, pace: {}, theme: 'auto', unit: 'kg' },
 });
 
@@ -26,21 +27,40 @@ export function upgrade(s, raw = s) {
   return s;
 }
 
+const planKey = (s) => JSON.stringify([s.profile, s.start, s.next, s.goals, s.levels]);
+const fill = (raw) => {
+  const s = upgrade({ ...blank(), ...raw, prefs: { ...blank().prefs, ...raw.prefs } }, raw);
+  if (s.profile && !s.planAt) s.planAt = s.log[s.log.length - 1]?.at || fromKey(s.start || dayKey()).getTime();
+  return s;
+};
+
 let demo = false;
 export let state = load();
+let plan = planKey(state), heard = () => {};
 
 function load() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY));
-    if (raw && raw.v === 1) return upgrade({ ...blank(), ...raw, prefs: { ...blank().prefs, ...raw.prefs } }, raw);
+    if (raw && raw.v === 1) return fill(raw);
   } catch (e) { /* private mode or damaged data: start clean */ }
   return blank();
 }
 
 export let saveFailed = false;
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); saveFailed = false; } catch (e) { saveFailed = true; } };
 export function save() {
   if (demo) return;
-  try { localStorage.setItem(KEY, JSON.stringify(state)); saveFailed = false; } catch (e) { saveFailed = true; }
+  const now = planKey(state);
+  if (now !== plan) { plan = now; state.planAt = state.profile ? Date.now() : 0; }
+  store();
+  heard();
+}
+export const onSave = (fn) => { heard = fn; };
+// Takes in what another device saved. A half-done workout stays on the device it was started on.
+export function replace(next) {
+  state = fill({ ...next, v: 1, live: state.live });
+  plan = planKey(state);
+  store();
 }
 export const isDemo = () => demo;
 // Sample data is kept in memory only, so it can never touch a real plan.
@@ -51,14 +71,15 @@ export function reset() { state = blank(); save(); }
 export function importBackup(text) {
   const raw = JSON.parse(text);
   if (!raw || raw.v !== 1 || !raw.profile || !Array.isArray(raw.log) || !Array.isArray(raw.profile.days)) throw new Error('not a backup');
-  state = upgrade({ ...blank(), ...raw, live: null, prefs: { ...blank().prefs, ...raw.prefs } }, raw);
+  state = fill({ ...raw, live: null });
+  plan = '';
   save();
 }
 
 // ---------- dates (always the local calendar day) ----------
-const two = (n) => String(n).padStart(2, '0');
-export const dayKey = (d = new Date()) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
-export const fromKey = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d, 12); };
+function two(n) { return String(n).padStart(2, '0'); }
+export function dayKey(d = new Date()) { return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; }
+export function fromKey(k) { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d, 12); }
 export const addDays = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); return dayKey(d); };
 export const daysBetween = (a, b) => Math.round((fromKey(b) - fromKey(a)) / 864e5);
 export const monday = (k) => addDays(k, -((fromKey(k).getDay() + 6) % 7));
