@@ -1,6 +1,6 @@
-const CACHE = 'rung-v1';
+const CACHE = 'rung-v2';
 const ASSETS = ['./', 'index.html', 'manifest.json', 'css/app.css', 'fonts/archivo.woff2', 'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png',
-  'js/app.js', 'js/audio.js', 'js/demo.js', 'js/figure.js', 'js/food.js', 'js/moves.js', 'js/plan.js', 'js/player.js', 'js/store.js', 'js/ui.js'];
+  'js/app.js', 'js/audio.js', 'js/demo.js', 'js/figure.js', 'js/food.js', 'js/cloud.js', 'js/merge.js', 'js/moves.js', 'js/plan.js', 'js/player.js', 'js/store.js', 'js/sync.js', 'js/ui.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
