@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Bao Bao</title>
+  <meta name="description" content="One soft, squishy friend for babies and toddlers. Poke him, feed him, bath him, find him, sing with him and put him to bed.">
+  <meta name="theme-color" content="#2b9a80">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Bao Bao">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="view" aria-label="Bao, a soft steamed bun. Touch him to play."></canvas>
+
+  <nav id="nav" class="nav" aria-label="Rooms"></nav>
+
+  <!-- Press and hold for two seconds -->
+  <button id="corner" class="corner" type="button" aria-label="Grown-ups: press and hold">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><circle class="ring" cx="24" cy="24" r="20"/><circle cx="14" cy="24" r="3"/><circle cx="24" cy="24" r="3"/><circle cx="34" cy="24" r="3"/></svg>
+  </button>
+  <p class="hello">Grown-ups: hold the dots for settings</p>
+
+  <p id="nogl" class="nogl" hidden>Bao needs 3D graphics (WebGL), and this browser has them switched off. Try an up-to-date Chrome, Safari, Edge or Firefox.</p>
+
+  <div id="grown" class="grown" hidden>
+    <div id="card" class="card" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="grownTitle">
+      <header>
+        <h1 id="grownTitle">For grown-ups</h1>
+        <button id="grownClose" class="done" type="button">Done</button>
+      </header>
+
+      <section>
+        <h2><label for="volume">Volume</label></h2>
+        <input id="volume" type="range" min="0" max="100" step="5">
+      </section>
+
+      <section>
+        <h2 id="langLabel">Name things in</h2>
+        <div id="lang" class="chips" role="group" aria-labelledby="langLabel">
+          <button type="button" data-v="en">English</button>
+          <button type="button" data-v="zh" lang="zh">中文</button>
+          <button type="button" data-v="ms" lang="ms">Bahasa Melayu</button>
+          <button type="button" data-v="off">No words</button>
+        </div>
+        <p id="langNote" class="note warn" hidden></p>
+      </section>
+
+      <section>
+        <details>
+          <summary><h2>Use your own voice</h2><span id="recCount" class="count"></span></summary>
+          <p class="note">Tap the red dot and say the word. Your child then hears you instead of the device. Recordings stay on this device.</p>
+          <p id="recNote" class="note warn" role="status" hidden></p>
+          <div id="words" class="words"></div>
+        </details>
+      </section>
+
+      <section>
+        <label class="row"><span><b>Let Bao listen</b><small>In the cuddle room and kitchen, he repeats your child’s sounds in his own little voice. Nothing is saved or sent.</small></span><input id="listen" type="checkbox" class="switch"></label>
+        <p id="listenNote" class="note warn" role="status" hidden></p>
+      </section>
+
+      <section>
+        <h2 id="timerLabel">Bedtime after</h2>
+        <div id="timer" class="chips" role="group" aria-labelledby="timerLabel">
+          <button type="button" data-v="0">Off</button>
+          <button type="button" data-v="10">10 min</button>
+          <button type="button" data-v="20">20 min</button>
+          <button type="button" data-v="30">30 min</button>
+        </div>
+        <p class="note">When time is up Bao goes to bed and the other rooms close. Hold the dots to wake him.</p>
+        <h2 id="soundLabel" class="gap">Sleep sound</h2>
+        <div id="sleepSound" class="chips" role="group" aria-labelledby="soundLabel">
+          <button type="button" data-v="lullaby">Lullaby</button>
+          <button type="button" data-v="rain">Rain</button>
+          <button type="button" data-v="hush">Shhh</button>
+          <button type="button" data-v="none">Quiet</button>
+        </div>
+        <p class="note">Fades out after 20 minutes.</p>
+      </section>
+
+      <section>
+        <label class="row"><span><b>Baby lock</b><small>Stays full screen, blocks Back and zoom, and turns key-mashing into play.</small></span><input id="lock" type="checkbox" class="switch"></label>
+        <details class="tips">
+          <summary>Block the Home swipe too</summary>
+          <p class="note"><b>iPhone and iPad:</b> Settings, Accessibility, Guided Access. Turn it on, open Bao, then triple-click the side button.</p>
+          <p class="note"><b>Android:</b> Settings, Security, App pinning. Turn it on, open recent apps, tap the app’s icon and choose Pin.</p>
+          <p class="note"><b>Works offline:</b> choose “Add to Home Screen” in your browser menu.</p>
+        </details>
+      </section>
+
+      <section class="last"><button id="reset" class="plain" type="button">Start fresh</button></section>
+    </div>
+  </div>
+
+  <script src="lib/three.min.js" defer></script>
+  <script src="js/core.js" defer></script>
+  <script src="js/sound.js" defer></script>
+  <script src="js/words.js" defer></script>
+  <script src="js/stage.js" defer></script>
+  <script src="js/bao.js" defer></script>
+  <script src="js/props.js" defer></script>
+  <script src="js/bits.js" defer></script>
+  <script src="js/touch.js" defer></script>
+  <script src="js/scenes/start.js" defer></script>
+  <script src="js/scenes/home.js" defer></script>
+  <script src="js/scenes/eat.js" defer></script>
+  <script src="js/scenes/bath.js" defer></script>
+  <script src="js/scenes/hide.js" defer></script>
+  <script src="js/scenes/sing.js" defer></script>
+  <script src="js/scenes/sleep.js" defer></script>
+  <script src="js/grown.js" defer></script>
+  <script src="js/main.js" defer></script>
+</body>
+</html>
